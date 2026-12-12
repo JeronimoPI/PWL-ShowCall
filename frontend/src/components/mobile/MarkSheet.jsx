@@ -14,7 +14,7 @@ export function MarkSheet({ mark, cat, canEdit, onClose, onSave, t }) {
     <Sheet open onOpenChange={(o) => !o && onClose()}>
       <SheetContent side="bottom" className="max-h-[85vh] overflow-y-auto" data-testid="mobile-mark-sheet">
         <SheetHeader>
-          <SheetTitle className="flex items-center gap-2 font-mono" style={{ color: cat?.color }}>{mark.display} <span className="font-sans text-xs text-muted-foreground">{cat?.name} · r{mark.revision}</span></SheetTitle>
+          <SheetTitle className="flex items-center gap-2 font-mono" style={{ color: cat?.color }}>{mark.display} <span className="font-sans text-xs text-muted-foreground">{cat?.name} · r{mark.revision || 1}</span></SheetTitle>
         </SheetHeader>
         <div className="mt-4 space-y-3">
           {!canEdit && <p data-testid="mobile-readonly-note" className="flex items-center gap-2 text-xs text-muted-foreground"><Lock className="h-3.5 w-3.5" />{t("Read only — your role cannot edit this category.")}</p>}

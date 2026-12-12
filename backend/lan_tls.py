@@ -4,6 +4,7 @@ import hashlib
 import ipaddress
 import os
 import socket
+import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from cryptography import x509
@@ -82,7 +83,7 @@ def main():
     print(f"LAN host https://{ip}:{a.port}  CA fingerprint {fingerprint(ca.read_bytes())}", flush=True)
     import asyncio
     import uvicorn
-    from server import app
+    app = sys.modules["__main__"].app if hasattr(sys.modules["__main__"], "app") else __import__("server").app
     lan = uvicorn.Server(uvicorn.Config(app, host=ip, port=a.port, ssl_certfile=str(crt), ssl_keyfile=str(key), log_level="warning"))
     local = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=a.local_port, log_level="warning"))
 

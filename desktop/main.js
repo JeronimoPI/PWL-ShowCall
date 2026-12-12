@@ -22,7 +22,10 @@ function startHost() {
   const [cmd, ...args] = process.env.SSM_HOST_CMD
     ? process.env.SSM_HOST_CMD.split(" ")
     : [path.join(process.resourcesPath, "host", process.platform === "win32" ? "ssm-host.exe" : "ssm-host")];
-  host = spawn(cmd, [...args, "--port", HOST_PORT], { env, stdio: SMOKE ? "inherit" : "ignore" });
+  // LAN mode (gate 2): SSM_LAN_BIND=<interface IP> serves tablets over TLS on SSM_LAN_PORT; loopback stays the owner's port.
+  if (process.env.SSM_LAN_BIND) env.UI_DIR = path.join(__dirname, "ui").replace("app.asar", "app.asar.unpacked");
+  const lan = process.env.SSM_LAN_BIND ? ["--bind", process.env.SSM_LAN_BIND, "--port", process.env.SSM_LAN_PORT || "8443", "--local-port", HOST_PORT] : ["--port", HOST_PORT];
+  host = spawn(cmd, [...args, ...lan], { env, stdio: SMOKE ? "inherit" : "ignore" });
 }
 
 const waitForHost = (tries = 60) => new Promise((resolve, reject) => {

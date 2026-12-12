@@ -302,3 +302,22 @@ def test_t21_heartbeat_status_visible(prod, light):
     devs = S.get(f"{API}/productions/{prod['id']}/devices").json()
     d = next(d for d in devs if d["id"] == light["device"]["id"])
     assert d["status"]["battery"] == 0.42 and "token_hash" not in d
+
+
+def test_t03_queued_edit_requires_revision_and_legacy_marks_migrated(prod, cats, script, light):
+    m = mk(prod, script, cats["LX"], "legacy", 6, 0, 3)
+    r = requests.post(f"{API}/productions/{prod['id']}/commands", headers=H(light["token"]),
+                      json={"operation_id": op(), "kind": "mark.update", "target_id": m["id"], "payload": {"title": "no rev"}}).json()
+    assert r["status"] == "rejected" and r["code"] == "ERR_0x100C"
+    assert all(x.get("revision") for x in S.get(f"{API}/productions/{prod['id']}/marks").json())
+    sample = next(p for p in S.get(f"{API}/productions").json() if p.get("sample"))
+    assert all(x.get("revision") for x in S.get(f"{API}/productions/{sample['id']}/marks").json())
+
+
+def test_t05_fuzzy_candidate_snaps_to_word_boundaries():
+    import sys
+    sys.path.insert(0, "/app/backend")
+    from versions import match_anchor
+    r = match_anchor({"type": "text", "quote": "Opa, waarom is het", "prefix": "LOTTE: ", "suffix": " hier"},
+                     [{"id": "b1", "text": "LOTTE: Opaatje, waarom is het altijd zo donker hier?"}])
+    assert r["status"] == "review" and r["found"] == "Opaatje, waarom is het"

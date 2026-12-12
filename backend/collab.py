@@ -119,7 +119,7 @@ async def list_users():
             admin = admin or "admin" in (await permissions(m["production_id"])).get("*", set())
         if not admin:
             deny()
-    return await db.users.find({}, {"_id": 0, "password_hash": 0}).sort("name", 1).to_list(1000)
+    return [u for u in await db.users.find({}, {"_id": 0, "password_hash": 0}).sort("name", 1).to_list(1000) if not u.get("deleted_at")]
 
 
 @router.post("/users")
@@ -139,6 +139,19 @@ async def create_user(body: UserIn):
     u.pop("password_hash", None)
     u.pop("_id", None)
     return u
+
+
+@router.delete("/users/{uid}")
+async def delete_user(uid: str):
+    """Soft delete (GDPR-friendly): disable the account, revoke its devices and remove memberships; audit history stays."""
+    if not is_owner():
+        deny()
+    u = await get_or_404("users", uid)
+    await db.users.update_one({"id": uid}, {"$set": {"disabled": True, "deleted_at": now(), "email": "", "password_hash": None}})
+    await db.devices.update_many({"user_id": uid}, {"$set": {"revoked_at": now()}})
+    await db.memberships.delete_many({"user_id": uid})
+    await audit(None, "delete", "user", uid, u["name"])
+    return {"ok": True}
 
 
 # ---------- roles & members ----------

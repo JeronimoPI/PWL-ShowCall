@@ -1,0 +1,43 @@
+{
+  "summary": "Gate-2 Collaboration FRONTEND test (Playwright, desktop 1920x1080 + mobile 400x820). Passed: TopBar live dot/versions/Team buttons; Team dialog People (add member, change role, add/remove deny override), Roles (built-in list, matrix toggle persists after reopen, create/delete custom role), Devices (pair QR + code, device table, revoke); Mobile PWA pairing, reused code -> ERR_0x1013, cue list, Script/Cues/Checklist/Device modes, SW controller + offline reload with stale banner, offline edit -> outbox 1 + queued badge -> online flush in ~3s -> desktop live refresh; conflict UI (host vs local, 'Use my edit' applied); Editor video read-only on LX Mark; revocation banner within ~1s; Versions dialog full flow (upload v2, review statuses migrated/review/orphan, accept, diff, show-lock disables release, release toast + v2 active/v1 superseded, review badge 2, queue, place-again leaves queue, rollback to v1 restores positions); gate-1 regression (library, open, place Mark, Inspector title edit, export dialog). FAILED/ISSUES: (1) T03 silent overwrite on seeded Marks without a 'revision' field; (2) mobile connection status stays OFFLINE + STALE after network returns when the WebSocket survived the outage; (3) fuzzy-match accept anchors to a mis-cut span.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "POST /api/productions/{pid}/commands (mark.update) + seed.py", "issue": "T03 VIOLATION: the seeded sample Marks (LX 002, LX 003, LX 004, MOT 001 ... everything except LX 001/SND 001) have no 'revision' field. The mobile client sends expected_revision = target.revision ?? null = null, and server.py patch_mark only checks the revision when expected is not None. So the offline edit silently overwrote a newer host edit. Reproduced in the UI: LX 003 was edited offline to 'TEST_mine_LX003', the host changed it to 'TEST_server_LX003' (r2), and on reconnect the mobile edit was applied (r3) with no conflict shown. LX 001 (which has a revision) showed the conflict correctly.", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "versions fuzzy matcher (backend/versions.py)", "issue": "Accepting the fuzzy candidate for quote 'Opa, waarom is het' against v2 'LOTTE: Opaatje, waarom is het altijd...' anchors to 'tje, waarom is het': same length as the old quote, but the span starts in the middle of a word. The chip renders inside the word ('Opaa[VID 001]tje'). The candidate span should grow to word boundaries or use the aligned match."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "useMobileSync / lib/sync.js connectEvents", "issue": "After going offline and back online while the existing WebSocket stayed open (Playwright offline emulation; also a short Wi-Fi blip in the real world), mobile-conn-status stays data-state=offline and mobile-stale-banner stays visible indefinitely (>20s). Live events still arrive: a host edit showed up on mobile while it said OFFLINE. Cause: window 'offline' calls setConn('offline'). The 'online' handler only calls sync() and never restores the state. 'live' is set only on a new WS 'ready' message, which never comes because the socket never closed. Fix: in the online handler, check ws.readyState===OPEN and set live, or force a reconnect (close and reopen). Or set live on any message or ping received. When the page is reloaded while offline (the WS fails), the status recovers in ~3s.", "selector": "[data-testid=mobile-conn-status]", "priority": "HIGH"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Team > Rollen & rechten", "issues": ["role-matrix is wider than its container: the last column 'beheer' (admin) header and checkbox are clipped at the right edge, with no visible horizontal scroll cue"]},
+      {"screen": "Mobile after revocation", "issues": ["The revoked banner shows, but the cached script and Marks stay readable on the device (IndexedDB not wiped). Consider clearing the cache and outbox on 'revoked' (T21)."]},
+      {"screen": "Mobile MarkSheet header", "issues": ["Shows 'r' with no number for Marks without a revision (same root cause as the T03 issue)"]}
+    ]
+  },
+  "test_report_links": ["/app/tests/collab_helper.py", "/app/tests/versions_setup.py"],
+  "action_items": [
+    "HIGH: give every Mark a revision: migrate or seed existing Marks with revision 1 (seed.py and the duplicate/copy path at server.py:227). In patch_mark, treat a missing stored revision as 1. On the client, send expected_revision = target.revision ?? 1, or let the commands endpoint reject mark.update without expected_revision. Then re-run T03 on a seeded Mark such as LX 003.",
+    "HIGH: in useMobileSync/connectEvents, restore the connection state to 'live' after the 'online' event (check the open socket, or reconnect immediately) so the STALE banner clears.",
+    "MEDIUM: snap fuzzy candidate spans to word boundaries in versions.py",
+    "LOW: make the role matrix fit its container or show a horizontal scroll cue; consider wiping the cached production data when a device is revoked"
+  ],
+  "critical_code_review_comments": [
+    "sync.js enqueue: expected_revision: target?.revision ?? null. Null disables the server-side optimistic check, so it is the direct cause of the T03 overwrite.",
+    "useMobileSync: the window 'online' listener does not reconnect the WS, and conn only becomes 'live' on a WS 'ready' message or a successful fallback poll.",
+    "connectEvents: after more than 3 failed tries it falls back to polling, and goes back to the WS only by chance (Math.random() < 0.1 per poll). The time to return to the WS is non-deterministic.",
+    "useMobileSync.edit closes over a stale snap (the callback depends on snap). Quick consecutive edits are fine here because the sheet closes, but watch for lost optimistic updates.",
+    "Members can be removed, but there is no endpoint to delete a user, so TEST users accumulate."
+  ],
+  "updated_files": ["/app/tests/collab_helper.py (new helper)", "/app/tests/versions_setup.py (new setup script)"],
+  "success_rate": {"backend": "not tested (frontend only)", "frontend": "~90% (3 defects across ~45 checks)"},
+  "seed_data_creation": "Created users TEST_lx1 (Editor licht), TEST_vid1 (Editor video) and TEST_member_ui. Their memberships were removed and devices revoked; the user records remain because there is no delete endpoint. Created production TEST_versions_prod with 4 Marks and the v1/v2 versions, then deleted it. Created role TEST_role and deleted it. Side effects on the sample production: titles of LX 001/002/003/004 were changed and restored to the originals, but their revision numbers went up (LX 001 r6, LX 002 r3, LX 003 r4, LX 004 r3).",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Pair a mobile device with: python3 /app/tests/collab_helper.py <pid> editor_lx TEST_name -> prints code; open /m?code=<code> at 400x820, then click pair-submit-btn. Each browser_automation call is a fresh browser, so pair again each time (codes are single use). Offline: page.context.set_offline(True). Host-side edit without a token: (await ctx.browser.new_context()).request.patch(BASE+'/api/marks/<id>', data={...}). To retest T03, use a seeded Mark that had no revision (now LX 001-004 have revisions after this run; MOT 001, CUR 001, SFX 001, FS 001, VID 001, SM 001 still have none). To retest reconnect: pair, wait 2s, set_offline(True) for 6s, set_offline(False), and poll mobile-conn-status for 'live'. Versions: create a production via POST /api/productions, upload /app/tests/fixtures/version_v1.txt via POST /api/productions/{pid}/scripts (multipart 'file'), edit and run versions_setup.py for the ids, then use the Versions dialog. Library open button testid: open-production-<pid>.",
+  "rca of the issue": "T03 overwrite: seed.py inserts Marks without 'revision' -> the mobile snapshot has revision undefined -> enqueue sets expected_revision null -> commands -> patch_mark skips the check when expected is None -> applied. Repro: pair an editor_lx device, go offline, edit LX 003 (or any Mark without a revision), PATCH the same Mark title as owner, go online -> no mobile-conflicts, and the server title equals the mobile edit. Stuck OFFLINE: window 'offline' sets conn='offline'; the open WS never closes, so no 'ready' message is sent again; the 'online' handler only flushes. Repro: pair, set_offline(True) 6s, set_offline(False) -> mobile-conn-status stays offline for more than 20s while live events still update the list."
+}

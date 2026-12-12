@@ -1,3 +1,4 @@
+import asyncio
 import hashlib
 import zipfile
 import json
@@ -712,14 +713,25 @@ async def run_command(pid, body: CommandIn):
     m = await get_or_404("marks", body.target_id or "-")
     if m["production_id"] != pid:
         fail("ERR_0x1001", body.target_id)
+    if body.expected_revision is None:
+        fail("ERR_0x100C", "expected_revision is required for queued edits")
     if body.kind == "mark.delete":
         return await delete_mark(m["id"], body.expected_revision)
     allowed = {k: v for k, v in body.payload.items() if k in MarkPatch.model_fields and k != "expected_revision"}
     return await patch_mark(m["id"], MarkPatch(**allowed, expected_revision=body.expected_revision))
 
 
+_cmd_locks: dict = {}
+
+
 @api.post("/productions/{pid}/commands")
 async def commands(pid: str, body: CommandIn):
+    # One command at a time per production: a reconnecting client may resend the same operationId concurrently.
+    async with _cmd_locks.setdefault(pid, asyncio.Lock()):
+        return await _command(pid, body)
+
+
+async def _command(pid: str, body: CommandIn):
     await guard_member(pid)
     if body.kind not in OUTBOX_KINDS:
         fail("ERR_0x1014", body.kind)
@@ -1150,6 +1162,10 @@ async def ensure_indexes():
 async def startup():
     await ensure_indexes()
     await seed_sample()
+    # Migration (gate 2): every Mark carries a revision so optimistic checks never get skipped (T03).
+    async for m in db.marks.find({}, {"_id": 0, "id": 1, "revision": 1}):
+        if not m.get("revision"):
+            await db.marks.update_one({"id": m["id"]}, {"$set": {"revision": 1}})
 
 
 @app.on_event("shutdown")
@@ -1158,8 +1174,14 @@ async def shutdown():
 
 
 if __name__ == "__main__":
-    import argparse
-    import uvicorn
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--port", type=int, default=8765)
-    uvicorn.run(app, host="127.0.0.1", port=ap.parse_args().port)
+    import sys
+    if "--bind" in sys.argv:
+        # LAN mode (ADR-0009): TLS on the chosen interface + loopback HTTP for the local desktop UI.
+        import lan_tls
+        lan_tls.main()
+    else:
+        import argparse
+        import uvicorn
+        ap = argparse.ArgumentParser()
+        ap.add_argument("--port", type=int, default=8765)
+        uvicorn.run(app, host="127.0.0.1", port=ap.parse_args().port)

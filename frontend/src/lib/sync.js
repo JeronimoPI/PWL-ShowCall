@@ -46,13 +46,19 @@ export const cacheSet = (k, v) => tx("cache", "readwrite", (s) => s.put(v, k));
 export const outboxAll = async (pid) => ((await tx("outbox", "readonly", (s) => s.getAll())) || []).filter((o) => !pid || o.pid === pid).sort((a, b) => a.created_at.localeCompare(b.created_at));
 export const outboxPut = (o) => tx("outbox", "readwrite", (s) => s.put(o));
 export const outboxDel = (id) => tx("outbox", "readwrite", (s) => s.delete(id));
+// Revoked device (T21): drop cached production data and queued edits from this device.
+export async function wipeDevice() {
+  await tx("cache", "readwrite", (s) => s.clear());
+  await tx("outbox", "readwrite", (s) => s.clear());
+  Object.keys(localStorage).filter((k) => k.startsWith("ssm.seq.")).forEach((k) => localStorage.removeItem(k));
+}
 
 // Live GO / show actions are never queued (spec 02); only Mark edits may wait offline.
 export const QUEUEABLE = new Set(["mark.update", "mark.create", "mark.delete"]);
 
 export async function enqueue(pid, kind, target, payload) {
   if (!QUEUEABLE.has(kind)) throw new Error(`ERR_0x1014 · ${kind}`);
-  const op = { operation_id: `op-${uuid()}`, pid, kind, target_id: target?.id || null, expected_revision: target?.revision ?? null, payload,
+  const op = { operation_id: `op-${uuid()}`, pid, kind, target_id: target?.id || null, expected_revision: target ? target.revision ?? 1 : null, payload,
     state: "pending", created_at: new Date().toISOString(), title: target?.display || payload?.title || "" };
   await outboxPut(op);
   return op;
@@ -75,7 +81,14 @@ export const readSnapshot = (pid) => cacheGet(`p:${pid}`);
 export const canDo = (perms, action, cid) => perms === null || !!(perms?.[cid || "*"] || []).includes(action);
 
 // ---------- outbox flush ----------
-export async function flush(pid, onUpdate) {
+const flushing = {};
+export function flush(pid, onUpdate) {
+  // Serialise flushes: online event and WS reconnect may both trigger one; never send an operation twice in parallel.
+  flushing[pid] = (flushing[pid] || Promise.resolve()).catch(() => null).then(() => flushOnce(pid, onUpdate));
+  return flushing[pid];
+}
+
+async function flushOnce(pid, onUpdate) {
   let applied = 0;
   for (const op of await outboxAll(pid)) {
     if (op.state !== "pending") continue;
@@ -94,7 +107,7 @@ export async function flush(pid, onUpdate) {
 
 // ---------- events ----------
 export function connectEvents(pid, getAfter, onEvent, onState, { token = null, client = mhttp } = {}) {
-  let ws, timer, poll, closed = false, tries = 0;
+  let ws, timer, poll, closed = false, tries = 0, polls = 0;
   const open = () => {
     if (closed) return;
     const base = API.replace(/^http/, "ws");
@@ -102,9 +115,9 @@ export function connectEvents(pid, getAfter, onEvent, onState, { token = null, c
     ws.onopen = () => { tries = 0; };
     ws.onmessage = (m) => {
       const ev = JSON.parse(m.data);
-      if (ev.action === "ready") onState("live");
-      else if (ev.action === "revoked") onState("revoked");
-      else if (ev.action !== "ping") onEvent(ev);
+      if (ev.action === "revoked") return onState("revoked");
+      onState("live");
+      if (ev.action !== "ping" && ev.action !== "ready") onEvent(ev);
     };
     ws.onclose = (e) => {
       if (closed) return;
@@ -123,10 +136,18 @@ export function connectEvents(pid, getAfter, onEvent, onState, { token = null, c
         onState("live");
         r.data.events.forEach(onEvent);
         if (!r.data.events.length && r.data.last_seq > getAfter()) onEvent({ seq: r.data.last_seq, action: "noop" });
-        if (tries > 3 && Math.random() < 0.1) { tries = 0; clearInterval(poll); open(); }
+        if (++polls % 10 === 0) { tries = 0; clearInterval(poll); open(); }
       } catch (e) { onState(e.response?.status === 401 ? "revoked" : "offline"); }
     }, 3000);
   };
   open();
-  return () => { closed = true; clearTimeout(timer); clearInterval(poll); ws?.close(); };
+  const stop = () => { closed = true; clearTimeout(timer); clearInterval(poll); ws?.close(); };
+  // Network came back: an open socket is live again; otherwise reconnect immediately (no waiting for backoff).
+  stop.wake = () => {
+    if (ws?.readyState === 1) return onState("live");
+    clearTimeout(timer); clearInterval(poll); tries = 0;
+    try { ws?.close(); } catch { /* already closed */ }
+    open();
+  };
+  return stop;
 }

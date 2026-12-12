@@ -85,9 +85,14 @@ def match_anchor(anchor, blocks):
         if m.size and (best is None or m.size > best[0]):
             best = (m.size, b, max(0, m.b - m.a), sm.ratio())
     if best and best[0] >= max(4, int(0.6 * len(quote))):
-        b, i = best[1], best[2]
-        return {"status": "review", "method": "fuzzy", "candidate": {"type": "text", "block_id": b["id"], "start": i, "end": min(len(b["text"]), i + len(quote))},
-                "score": round(best[0] / max(1, len(quote)), 2), "found": b["text"][i:i + len(quote)]}
+        b, i, txt = best[1], best[2], best[1]["text"]
+        j = min(len(txt), i + len(quote))
+        while i > 0 and txt[i - 1].isalnum():
+            i -= 1
+        while j < len(txt) and txt[j].isalnum() and txt[j - 1].isalnum():
+            j += 1
+        return {"status": "review", "method": "fuzzy", "candidate": {"type": "text", "block_id": b["id"], "start": i, "end": j},
+                "score": round(best[0] / max(1, len(quote)), 2), "found": txt[i:j]}
     return {"status": "orphan", "method": "not_found"}
 
 

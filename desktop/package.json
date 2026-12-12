@@ -28,6 +28,9 @@
       "windowing.js",
       "ui/**"
     ],
+    "asarUnpack": [
+      "ui/**"
+    ],
     "extraResources": [
       {
         "from": "host",

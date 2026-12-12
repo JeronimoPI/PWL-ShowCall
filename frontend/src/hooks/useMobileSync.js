@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { session, mhttp, fetchSnapshot, readSnapshot, flush, outboxAll, outboxDel, outboxPut, enqueue, connectEvents, cacheSet } from "@/lib/sync";
+import { session, mhttp, fetchSnapshot, readSnapshot, flush, outboxAll, outboxDel, outboxPut, enqueue, connectEvents, cacheSet, wipeDevice } from "@/lib/sync";
 
 const STALE_MS = 60_000;
 
@@ -15,6 +15,8 @@ export function useMobileSync(pid, mode) {
   const [now, setNow] = useState(Date.now());
   const seq = useRef(Number(localStorage.getItem(`ssm.seq.${pid}`) || 0));
   const debounce = useRef(null);
+  const snapRef = useRef(null);
+  snapRef.current = snap;
 
   const loadOutbox = useCallback(async () => setOutbox(await outboxAll(pid)), [pid]);
   const refresh = useCallback(async () => {
@@ -24,7 +26,7 @@ export function useMobileSync(pid, mode) {
       setLastSync(s.synced_at);
       return true;
     } catch (e) {
-      if (e.response?.status === 401) setConn("revoked");
+      if (e.response?.status === 401) { setConn("revoked"); await wipeDevice(); setSnap(null); }
       return false;
     }
   }, [pid]);
@@ -48,13 +50,15 @@ export function useMobileSync(pid, mode) {
         clearTimeout(debounce.current);
         debounce.current = setTimeout(refresh, 250);
       }, (st) => {
+        if (st === "revoked") wipeDevice().then(() => setSnap(null));
         setConn((prev) => {
+          if (prev === "revoked") return prev;
           if (st === "live" && prev !== "live") setTimeout(sync, 0);
           return st;
         });
       }, { token: session.get()?.token });
     })();
-    const on = () => sync();
+    const on = () => { stop?.wake?.(); sync(); };
     const off = () => setConn("offline");
     window.addEventListener("online", on);
     window.addEventListener("offline", off);
@@ -73,12 +77,14 @@ export function useMobileSync(pid, mode) {
 
   const edit = useCallback(async (mark, payload) => {
     await enqueue(pid, "mark.update", mark, payload);
-    const next = { ...snap, marks: snap.marks.map((m) => (m.id === mark.id ? { ...m, ...payload, _pending: true } : m)) };
+    const cur = snapRef.current;
+    const next = { ...cur, marks: cur.marks.map((m) => (m.id === mark.id ? { ...m, ...payload, _pending: true } : m)) };
+    snapRef.current = next;
     setSnap(next);
     await cacheSet(`p:${pid}`, next);
     await loadOutbox();
     if (navigator.onLine) await sync();
-  }, [pid, snap, loadOutbox, sync]);
+  }, [pid, loadOutbox, sync]);
 
   const resolve = useCallback(async (op, choice) => {
     if (choice === "mine" && op.server) {
