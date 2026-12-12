@@ -1,5 +1,31 @@
 # Test plan & actual results
 
+## Gate 4 — Live (2026-12-12)
+
+### Baseline before changes (gate-3 code)
+| Suite | Result |
+|-------|--------|
+| `cd backend && python -m pytest tests -q` (preview, MongoDB) | **79 passed, 1 skipped** |
+| `cd desktop && yarn test` | **4 passed** |
+
+### Results after implementation
+| Suite | Host / runtime | Result |
+|-------|----------------|--------|
+| Full backend suite (gates 1–4, incl. `test_live.py`, LAN TLS, cross-host, schema v4) | preview (MongoDB) | **94 passed, 1 skipped** |
+| Gate 1–4 acceptance + API (`test_acceptance`, `test_collab`, `test_production`, `test_live`, `test_ssm_api`) | desktop SQLite host from source (`python server.py --port 8790`) | **80 passed** |
+| Same suites | PyInstaller `ssm-host` binary (59.7 MB, linux arm64) | **80 passed** |
+| Crash during send: host killed with SIGKILL mid-delay, restarted | SQLite host subprocess (`test_crash_during_delayed_send_becomes_unknown_not_replayed`) | **passed**: the dispatch is `unknown` / not replayed, the session is disarmed with no authority, the mock receives nothing after the restart, and the show lock survives |
+| Real protocols on loopback (OSC/UDP datagrams decoded, TCP line + reply, HTTP POST with dispatch header) | local receivers in the test process | **passed**. Hardware/vendor validation: **not run** |
+| Lint (`ruff --isolated --select E,F,W --line-length 200`) | — | 2 findings, both pre-existing gate-1 lambdas; none in gate-4 files |
+| CI workflow lint (`actionlint` 1.7.7, `macos-15-intel` declared in `.github/actionlint.yaml`) | — | **ok** |
+| Desktop unit | Node | **4 passed** |
+| Dev / packaged / packaged-LAN Electron offline smoke | Linux arm64 | **ok / ok / ok** (`pills 11, blocked [], ipcRejected, nodeIsolated`) |
+| Frontend E2E (Dutch date picker, Live caller/operator/outputs/report, show lock, practice, mobile Live tab) | testing agent iteration_6 | about 93 %. Every requested flow passed. Found: (HIGH) starting a practice while a rehearsal ran jumped back to the rehearsal (stale URL closure); (MEDIUM) the script select was empty on a cold load; (LOW) the inspector kept a rejected title; the unknown box stayed after verify; en-US dates, raw JSON toasts, English report labels |
+| Frontend retest | testing agent iteration_7 | **100 % of the retests pass**. Follow-ups fixed afterwards: the report separates open and verified unknown deliveries; output statuses localised in the report; a device reconnects at once after a settings change |
+| Windows/macOS installers, physical tablets, real lighting/sound/video devices | — | not run (B-03, R-10, hardware trial) |
+
+New fixtures/tests: `backend/tests/test_live.py` (15 tests incl. loopback receivers and crash/restart). SQLite schema v4 (`test_store_sqlite` now expects 4). Evidence: `docs/evidence/g4-live-caller.jpeg`, `g4-live-operator.jpeg`, `g4-live-outputs.jpeg`, `g4-live-report.jpeg`, `g4-date-picker.jpeg`.
+
 ## Gate 3 — Production (2026-12-12)
 
 ### Baseline before changes (gate-2 code)
@@ -58,4 +84,4 @@ New fixtures/tests: `backend/tests/test_production.py` (12 tests; it cleans up i
 | Frontend E2E iteration_2 | 12/15; 3 bugs fixed and re-verified |
 
 ## Acceptance mapping
-See `docs/traceability.md`. Gate 1: T01 T02 T06 T09 T10 T11 T17 T19, plus basics of T21/T22/T23. Gate 2: T03 T04 T05 T15 T21.
+See `docs/traceability.md`. Gate 1: T01 T02 T06 T09 T10 T11 T17 T19, plus basics of T21/T22/T23. Gate 2: T03 T04 T05 T15 T21. Gate 3: T12 T13 T18. Gate 4: T07 T08.

@@ -517,8 +517,10 @@ async def put_device_out(did: str, body: DeviceIn):
     await _device_check(body)
     await db.output_devices.update_one({"id": did}, {"$set": {**body.model_dump(), "updated_at": now()}})
     await ad.drop(did)
+    nd = await get_or_404("output_devices", did)
+    await ad.get(nd)  # reconnect at once with the new settings (unless the user disconnected it)
     await audit(d["production_id"], "update", "output_device", did, body.name)
-    return await get_or_404("output_devices", did)
+    return nd
 
 
 @router.delete("/output-devices/{did}")
@@ -622,14 +624,17 @@ async def build_report(s):
         rows.append({"order": x["order"] + 1, "mark": m.get("display"), "title": m.get("title", ""), "revision": x["revision"], "state": x["state"],
                      "invocations": x["invocation"], "planned_ms": x["planned_ms"], "first_called_ms": first, "called_ms": x["called_ms"], "deviation_ms": dev,
                      "done_ms": x["done_ms"], "acks": ", ".join(a["operator"] for a in x["acks"]),
-                     "outputs": ", ".join(f"{d['device_name']}:{d['status']}" for d in ds)})
+                     "outputs": ", ".join(f"{d['device_name']}:{d['status']}" for d in ds),
+                     "outputs_list": [{"device": d["device_name"], "status": d["status"], "invocation": d["invocation"]} for d in ds]})
     counts = {}
     for r in rows:
         counts[r["state"]] = counts.get(r["state"], 0) + 1
-    unknown = [d for d in v["dispatches"] if d["status"] == "unknown"]
+    still = {x["mark_id"] for x in v["marks"] if x["state"] == "unknown"}
+    unknown = [{**d, "resolved": d["mark_id"] not in still} for d in v["dispatches"] if d["status"] == "unknown"]
     meta = {k: s.get(k) for k in ("id", "name", "mode", "state", "started_at", "ended_at", "started_by", "script_name", "script_version", "variant_name")}
     return {"session": meta, "practice": s["mode"] == "practice", "elapsed_ms": v["elapsed_ms"], "counts": counts, "rows": rows,
-            "unknown_deliveries": [{k: d[k] for k in ("id", "mark_id", "device_name", "detail")} for d in unknown],
+            "unknown_deliveries": [{k: d[k] for k in ("id", "mark_id", "device_name", "detail", "resolved")} for d in unknown],
+            "unknown_open": sum(1 for d in unknown if not d["resolved"]),
             "recalls": sum(r["invocations"] - 1 for r in rows), "events": await db.show_events.count_documents({"session_id": s["id"]})}
 
 
@@ -640,7 +645,7 @@ async def session_report(sid: str, fmt: str = "json"):
     if fmt == "json":
         return rep
     buf = io.StringIO()
-    w = csv.DictWriter(buf, fieldnames=list(rep["rows"][0].keys()) if rep["rows"] else ["order"])
+    w = csv.DictWriter(buf, fieldnames=[k for k in rep["rows"][0] if k != "outputs_list"] if rep["rows"] else ["order"], extrasaction="ignore")
     w.writeheader()
     w.writerows(rep["rows"])
     name = re.sub(r"[^\w.-]+", "_", f"{s['name']}_report.csv")

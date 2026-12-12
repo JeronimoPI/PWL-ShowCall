@@ -1,0 +1,30 @@
+{
+  "summary": "Frontend retest of the iteration_6 fixes on the sample production (De Lichtjesparade), using Playwright at 1920x1080. Every requested fix passes. HIGH (Live.jsx stale closure): after starting a rehearsal, clicking live-new-session-btn keeps the start panel open, also after 3 s and after another client sent a STANDBY through the API. Starting a practice then opens the new session (?s=<new id>, live-mode 'Oefenmodus', 'Enkel simulatie' pill) and stays there. Opening /live fresh without ?s auto-opens the running rehearsal once. MEDIUM: on a cold load, session-script-select shows 'De Lichtjesparade — script v1.txt'. LOW inspector: in show mode, editing inspector-title shows the toast 'ERR_0x1040 · Wijzigen is vergrendeld tijdens een voorstelling' and the field goes back to 'Finale full stage'. LOW unknown box: a GO with the mock device on 'antwoordt nooit' sets the state to ONBEKEND and shows the unknown-deliveries box with the text 'LX 002 → TEST_mock_it7: geen bevestiging vóór de time-out — extern verifiëren'. After caller-verify-done-btn the Mark is UITGEVOERD and the box is gone. Design: the session list and the task meta/replies use dd-MM-yyyy HH:mm. The Connect toast reads 'TEST_mock_it7: verbonden'. The report header reads 'Gebeurtenissen: 15 · Heroproepen: 1' and 'Onbekende afleveringen (extern verifiëren): 2'. The disarmed dispatch title is 'outputs uit'. Deviation: after a recall and a new GO, Δ stays at +109s, based on the first GO. Regression in show mode: STANDBY → GO → operator ack (✓ TEST_op, ONTVANGEN) → Done (UITGEVOERD) works. The Dutch date picker on the tasks tab works: Dutch month and weekdays, week starts on Monday, value 20-12-2026.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "Report unknown-deliveries count", "issue": "After LX 002 was verified ('Verified: executed', state UITGEVOERD), the report still counts its dispatch under 'Onbekende afleveringen (extern verifiëren): 2'. The session-log box correctly hides it. The report should leave out verified dispatches or mark them as verified.", "affected_selectors": ["[data-testid=report-unknown]"]}
+    ],
+    "design_issues": [
+      {"screen": "Live > Rapport table", "issues": ["The Outputs column shows raw English statuses, for example 'TEST_mock_it7:blocked, TEST_mock_it7:unknown'. Use t(`out.${status}`), as CueList does.", "The GO column shows the latest GO (02:30.7) while Δ is based on the first GO (+109s). This matches the spec, but a hint or a 'first GO' column would avoid confusion."]},
+      {"screen": "Live > Outputs device row", "issues": ["Changing the mock behaviour (PUT, which runs ad.drop) silently resets the device to 'niet verbonden' right after the user clicked Verbinden. The design may be intentional, but no toast or hint explains it."]}
+    ]
+  },
+  "test_report_links": [],
+  "action_items": [
+    "LOW: In the report, leave out or mark dispatches whose Mark was verified externally in unknown_deliveries (backend showlive.py report, or the Report.jsx count).",
+    "LOW: Localise the report Outputs column statuses (blocked/unknown/delivered → niet verzonden/onbekend/...).",
+    "LOW (optional): Show feedback when a device config change drops the connection."
+  ],
+  "critical_code_review_comments": [
+    "Live.jsx: the autoOpened ref plus window.location.search fixes the stale closure. The start() handler now sets ?s to the new id, and nothing overrides it.",
+    "CallerBar clears the selection after every action, so the next action applies to the follow position unless you select again. This is intended, but test scripts must re-select before each action."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "n/a (frontend only)", "frontend": "100% of requested retests (3 minor follow-ups)"},
+  "seed_data_creation": "Created: sessions TEST_reh_it7 (d1031904...), TEST_prac_it7 (35e2bee0...) and TEST_show_it7 (3ac0f20b...), all ended. Mock device TEST_mock_it7 and its 2 maps were deleted (device delete cascades to maps). Task TEST_task_it7 with 1 reply was archived: there is no task delete endpoint. No running sessions remain.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Sample production c157581b-f1d4-46de-b8e6-e40999a80719. LX001 1be641cd-a4cd-4a47-9e8d-e78a24207b26, SND001 9e95991a-d098-41bc-be05-78727934a8b0, LX002 7fceb471-2d07-4bdc-9481-d80cbd418578. GO requires STANDBY first. The selection clears after each caller action. Outputs need live-arm-toggle + live-confirm-ok in rehearsal or show mode. Workspace mark rows: mark-row-<id>. Tasks are on /p/<pid>/plan, plan-tab-tasks, and the date picker testid is task-new-due."
+}

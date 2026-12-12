@@ -50,7 +50,7 @@ export const NL_LIVE = {
   "connected": "verbonden", "not connected": "niet verbonden", "enabled": "actief", "Connect": "Verbinden", "Disconnect": "Verbreken", "Device name": "Toestelnaam", "after hardware trial": "na hardwareproef",
   "Add device": "Toestel toevoegen", "Mark": "Mark", "Category": "Categorie", "args: 1, 0.5": "args: 1, 0.5", "payload": "inhoud", "Simulation": "Simulatie", "Simulate": "Simuleren", "Add action": "Actie toevoegen",
   "Devices": "Toestellen", "Actions per Mark or category": "Acties per Mark of categorie", "Add a device first.": "Voeg eerst een toestel toe.", "Practice — not a show record": "Oefening — geen voorstellingsverslag",
-  "Events": "Gebeurtenissen", "Recalls": "Heroproepen", "Unknown deliveries (verify externally)": "Onbekende afleveringen (extern verifiëren)",
+  "open": "open", "verified": "geverifieerd", "Last GO": "Laatste GO", "Δ first GO": "Δ eerste GO", "Events": "Gebeurtenissen", "Recalls": "Heroproepen", "Unknown deliveries (verify externally)": "Onbekende afleveringen (extern verifiëren)",
   "outputs disarmed": "outputs uit", "outputs globally blocked": "alle outputs geblokkeerd", "safety category — never sent": "veiligheidscategorie — nooit verstuurd",
   "this host has no output authority": "deze host heeft geen output-autoriteit", "device disabled": "toestel uitgeschakeld", "device removed": "toestel verwijderd",
   "no confirmation before timeout — verify externally": "geen bevestiging vóór de time-out — extern verifiëren", "adapter not connected — nothing sent": "adapter niet verbonden — niets verstuurd",

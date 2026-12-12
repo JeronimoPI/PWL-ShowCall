@@ -257,6 +257,8 @@ def test_t08_unknown_delivery_visible_and_verified(session, marks, mock, prod):
     assert code(act(s["id"], "verify", [mid])) == "ERR_0x1005"
     act(s["id"], "verify", [mid], outcome="completed")
     assert state(s["id"], mid)["state"] == "completed"
+    rep = S.get(f"{API}/sessions/{s['id']}/report").json()
+    assert rep["unknown_open"] == 0 and rep["unknown_deliveries"][0]["resolved"] is True
     csv = S.get(f"{API}/sessions/{s['id']}/report", params={"fmt": "csv"})
     assert csv.status_code == 200 and "deviation_ms" in csv.text
 

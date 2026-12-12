@@ -51,6 +51,14 @@ PWL designers/programmers (LX, video, audio, SFX, motion, deco), stage managers/
 - Frontend: /p/:pid/plan (Running order, Timeline drag, Notes & tasks, Checklists, Groups & dependencies + SVG graph), TopBar Planning button, mobile Checklist mode.
 - Tests: preview 79 passed/1 skipped; SQLite host 65 passed; testing agent iteration_5 92% → all issues fixed.
 
+## Gate 4 "Live" (2026-12-12) — F07 F08, acceptance T07 T08 (+ disconnect, duplicate invocation, crash)
+- backend/showlive.py (ADR-0013): sessions (rehearsal/show/practice) with snapshot of active script version + Mark revisions, variant exclusion, one rehearsal/show at a time (practice apart); state machine pending→standby→called→acknowledged→completed + skipped/failed/unknown, per-operator acks, multi-Mark all-or-nothing, explicit recall (confirm, new invocation/event), verify for unknown/failed; monotone seq + UTC + monotonic elapsed; showtimer separate from session clock and manual timecode; operation_id idempotency (replayed), stale (>15 s) actions refused; show lock (production.live_lock + script.show_locked) on Mark create/patch/delete/restore, renumber, import, restore point; arm with confirm = output authority (HOST_ID, disarmed on restart), global block; dispatch identity session:mark:invocation:map, no retries/queue, unknown on timeout, crash → unknown not replayed; safety categories (MOT/SFX/safety) never mapped/sent; reports JSON/CSV (first-GO deviation, recalls, acks, outputs, open/verified unknown deliveries).
+- backend/adapters.py SDK: mock (deliver/fail/timeout/no_feedback + inbox), OSC/UDP/TCP/HTTP (loopback-validated only; hardware pending), planned protocols refused ERR_0x1048, SSRF guard (literal private/loopback IP), allowlist, rate limit.
+- New right `call` (migration adds to admin roles). SQLite schema v4. Errors ERR_0x1040–0x1048. Devices/maps in packages arrive disabled; session history stays on host.
+- Frontend: /p/:pid/live (Caller, Operator, Report, Outputs tabs; status strip with connection/authority/version/armed/global block/showtimer/session clock/timecode), TopBar Live button, mobile /m Live operator tab, ACL matrix shows `call`. Dutch date picker (DateField, nl locale, dd-MM-yyyy) for task deadlines; dd-MM-yyyy HH:mm dates in task meta and session list.
+- CI: desktop-build.yml → windows-latest, macos-15 (arm64), macos-15-intel (x64), per-arch dist:mac:arm64 / dist:mac:x64, runner-arch check, block-style YAML (old flow maps with ${{ }} were invalid YAML), actionlint ok.
+- Tests: baseline 79/1 skipped → preview 94 passed/1 skipped; SQLite source host 80 passed; ssm-host binary 80 passed; desktop 4; dev/packaged/LAN smokes ok; testing agent iteration_6 (~93%, fixes) → iteration_7 100% of retests.
+
 ## Known blockers (historic)
 - B-01: desktop installer needs local store (SQLite port) — preview uses MongoDB.
 - B-02: OCR engine not bundled.
@@ -59,8 +67,10 @@ PWL designers/programmers (LX, video, audio, SFX, motion, deco), stage managers/
 ## Backlog
 - P0: SQLite store for desktop (B-01), bundle Tesseract OCR (B-02), run installer pipeline.
 - P1: anchor inline annotations to blocks; PDF text-layer selection → text anchors; script/device templates; keychain wiring in UI.
-- P0 (await PWL approval for gate 4 Showcalling): sessions, GO/standby/ack state machine, cue monitor, adapters (spec 02 show sessions).
-- P1 (gate 3 follow-ups): shadcn date picker with nl locale for due dates, bulk edit of group members, deadline notifications (gate 5).
+- P0 (await PWL approval for gate 5): AI opt-in, intercom (WebRTC), FR/DE, notifications (F14/F20 etc. per spec 04).
+- P1 (gate 4 follow-ups): hardware validation per protocol on site (OSC/UDP/TCP/HTTP), MIDI/MSC, Art-Net/sACN, LTC/MTC, RS-232, WebSocket, Companion; inbound triggers; keyboard GO shortcut + second-monitor caller view; show-report PDF.
+- P1 (gate 3 follow-ups): bulk edit of group members, deadline notifications (gate 5).
+- P0 (carried): run the GitHub Actions matrix (windows-latest, macos-15, macos-15-intel) once the repo is pushed.
 - P0 (carried): field test T15 on PWL iPad/Android on an isolated LAN; decide R-06 (Python host vs Node/TS).
 - P1: at-rest encryption + key recovery (SQLCipher), 2FA for online admin, export watermarks, annotation geometry transfer on version release.
 - P2: gates 3–6 (timeline/tasks/groups/checklists, showcalling + adapters, AI/intercom/i18n, failover/signed releases).

@@ -23,15 +23,15 @@ export function Report({ v, t }) {
         </div>
       </div>
       <div className="flex flex-wrap gap-2" data-testid="report-counts">{Object.entries(r.counts).map(([k, n]) => <span key={k} className="flex items-center gap-1"><StateChip state={k} t={t} /> <b className="font-mono text-sm">{n}</b></span>)}</div>
-      {r.unknown_deliveries.length > 0 && <p className="text-xs text-fuchsia-300" data-testid="report-unknown">{t("Unknown deliveries (verify externally)")}: {r.unknown_deliveries.length}</p>}
+      {r.unknown_deliveries.length > 0 && <p className="text-xs text-fuchsia-300" data-testid="report-unknown">{t("Unknown deliveries (verify externally)")}: {r.unknown_open} {t("open")} · {r.unknown_deliveries.length - r.unknown_open} {t("verified")}</p>}
       <table className="w-full text-xs" data-testid="report-table">
-        <thead className="text-left text-muted-foreground"><tr>{["#", "Mark", "Title", "State", "Planned", "GO", "Δ", "Confirmed by", "Outputs"].map((h) => <th key={h} className="border-b py-1 font-medium">{t(h)}</th>)}</tr></thead>
+        <thead className="text-left text-muted-foreground"><tr>{["#", "Mark", "Title", "State", "Planned", "Last GO", "Δ first GO", "Confirmed by", "Outputs"].map((h) => <th key={h} className="border-b py-1 font-medium">{t(h)}</th>)}</tr></thead>
         <tbody>
           {r.rows.map((x) => (
             <tr key={x.order} className="border-b">
               <td className="py-1 font-mono">{x.order}</td><td className="font-mono">{x.mark}</td><td>{x.title}</td><td><StateChip state={x.state} t={t} /></td>
               <td className="font-mono">{fmtClock(x.planned_ms)}</td><td className="font-mono">{fmtClock(x.called_ms)}</td>
-              <td className="font-mono">{x.deviation_ms == null ? "—" : `${x.deviation_ms >= 0 ? "+" : ""}${Math.round(x.deviation_ms / 1000)}s`}</td><td>{x.acks}</td><td className="font-mono">{x.outputs}</td>
+              <td className="font-mono">{x.deviation_ms == null ? "—" : `${x.deviation_ms >= 0 ? "+" : ""}${Math.round(x.deviation_ms / 1000)}s`}</td><td>{x.acks}</td><td className="font-mono">{x.outputs_list.map((o) => `${o.device}${o.invocation > 1 ? ` #${o.invocation}` : ""}: ${t(`out.${o.status}`)}`).join(", ")}</td>
             </tr>
           ))}
         </tbody>
