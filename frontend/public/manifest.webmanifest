@@ -1,0 +1,10 @@
+{
+  "name": "PWL Show Script Manager — mobiel",
+  "short_name": "PWL SSM",
+  "start_url": "/m",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0b0d12",
+  "theme_color": "#0b0d12",
+  "icons": [{ "src": "/pwl-icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

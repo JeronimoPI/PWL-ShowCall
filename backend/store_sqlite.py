@@ -5,8 +5,10 @@ import threading
 from datetime import datetime, timezone
 from pathlib import Path
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 COLLECTIONS = ["productions", "scripts", "categories", "marks", "annotations", "imports", "audit", "restore_points", "templates", "backup_records"]
+# v2 (gate 2): identity, ACL, devices, events/outbox operations and script versions.
+COLLECTIONS_V2 = ["users", "roles", "memberships", "devices", "pairings", "events", "operations", "script_versions"]
 
 
 def _get(doc, key):
@@ -23,6 +25,8 @@ def _match(doc, q):
                 if op == "$nin" and val in arg:
                     return False
                 if op == "$ne" and val == arg:
+                    return False
+                if op == "$gt" and not (val is not None and val > arg):
                     return False
         elif val != v:
             return False
@@ -203,6 +207,11 @@ class SqliteStore:
                     self.conn.execute(f'CREATE TABLE IF NOT EXISTS "{c}" (id TEXT PRIMARY KEY, production_id TEXT, doc TEXT NOT NULL)')
                     self.conn.execute(f'CREATE INDEX IF NOT EXISTS "ix_{c}_production" ON "{c}" (production_id)')
                 self.conn.execute("INSERT INTO schema_migrations VALUES (1, ?)", (datetime.now(timezone.utc).isoformat(),))
+            if current < 2:
+                for c in COLLECTIONS_V2:
+                    self.conn.execute(f'CREATE TABLE IF NOT EXISTS "{c}" (id TEXT PRIMARY KEY, production_id TEXT, doc TEXT NOT NULL)')
+                    self.conn.execute(f'CREATE INDEX IF NOT EXISTS "ix_{c}_production" ON "{c}" (production_id)')
+                self.conn.execute("INSERT INTO schema_migrations VALUES (2, ?)", (datetime.now(timezone.utc).isoformat(),))
             if current > SCHEMA_VERSION:
                 raise RuntimeError(f"ERR_0x100F database schema {current} is newer than this app ({SCHEMA_VERSION})")
 

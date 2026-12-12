@@ -17,7 +17,7 @@ const STATE = () => path.join(app.getPath("userData"), "windows.json");
 
 function startHost() {
   const dataDir = path.join(app.getPath("userData"), "data");
-  const env = { ...process.env, STORE: "sqlite", DATA_DIR: dataDir, CORS_ORIGINS: "null,file://" };
+  const env = { ...process.env, STORE: "sqlite", DATA_DIR: dataDir, OWNER_ACCESS: "loopback", CORS_ORIGINS: "null,file://" };
   // Dev/smoke: SSM_HOST_CMD="python /path/backend/server.py"; release: PyInstaller binary in resources/host.
   const [cmd, ...args] = process.env.SSM_HOST_CMD
     ? process.env.SSM_HOST_CMD.split(" ")

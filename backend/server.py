@@ -7,7 +7,7 @@ import re
 from urllib.parse import quote
 from contextlib import suppress
 from typing import Optional
-from fastapi import FastAPI, APIRouter, UploadFile, File, Form, Query
+from fastapi import FastAPI, APIRouter, UploadFile, File, Form, Query, Depends, HTTPException
 from fastapi.responses import Response, FileResponse
 from pydantic import BaseModel, Field
 from pymongo import ASCENDING, DESCENDING, IndexModel
@@ -22,6 +22,10 @@ import exporters as ex
 import local_store
 import importers as im
 from seed import seed_sample, make_categories
+from core import OPERATION
+from authz import resolve_principal, guard, guard_member, readable_categories, is_owner, current, membership
+import collab
+import versions
 
 INDEXES = {
     "productions": [IndexModel([("id", ASCENDING)], unique=True), IndexModel([("updated_at", DESCENDING)])],
@@ -34,10 +38,15 @@ INDEXES = {
     "audit": [IndexModel([("production_id", ASCENDING), ("at", DESCENDING)])],
     "restore_points": [IndexModel([("id", ASCENDING)], unique=True), IndexModel([("production_id", ASCENDING), ("at", DESCENDING)])],
     "templates": [IndexModel([("id", ASCENDING)], unique=True)],
+    "events": [IndexModel([("production_id", ASCENDING), ("seq", ASCENDING)], unique=True)],
+    "operations": [IndexModel([("production_id", ASCENDING), ("operation_id", ASCENDING)], unique=True)],
+    "devices": [IndexModel([("token_hash", ASCENDING)]), IndexModel([("user_id", ASCENDING)])],
+    "memberships": [IndexModel([("production_id", ASCENDING), ("user_id", ASCENDING)], unique=True)],
+    "script_versions": [IndexModel([("script_id", ASCENDING), ("version", DESCENDING)])],
 }
 
 app = FastAPI(title="PWL Show Script Manager host API")
-api = APIRouter(prefix="/api")
+api = APIRouter(prefix="/api", dependencies=[Depends(resolve_principal)])
 log = logging.getLogger("ssm")
 
 
@@ -239,6 +248,8 @@ async def field_templates():
 @api.get("/productions")
 async def list_productions(archived: bool = False):
     prods = await db.productions.find({"archived": archived}, {"_id": 0}).sort("updated_at", -1).to_list(1000)
+    if not is_owner():
+        prods = [p for p in prods if await membership(p["id"])]
     for p in prods:
         p["counts"] = await production_counts(p["id"])
     return prods
@@ -265,6 +276,7 @@ async def create_production(body: ProductionIn):
 @api.get("/productions/{pid}")
 async def get_production(pid: str):
     p = await get_or_404("productions", pid)
+    await guard_member(pid)
     p["counts"] = await production_counts(pid)
     return p
 
@@ -309,6 +321,7 @@ async def duplicate_production(pid: str, body: DuplicateIn):
 
 @api.get("/productions/{pid}/audit")
 async def get_audit(pid: str, limit: int = Query(200, le=1000)):
+    await guard(pid, "admin")
     return await db.audit.find({"production_id": pid}, {"_id": 0}).sort("at", -1).limit(limit).to_list(limit)
 
 
@@ -375,11 +388,13 @@ async def delete_template(tid: str):
 # ---------- scripts ----------
 @api.get("/productions/{pid}/scripts")
 async def list_scripts(pid: str):
+    await guard_member(pid)
     return await db.scripts.find({"production_id": pid}, {"_id": 0, "blocks": 0}).sort("created_at", 1).to_list(500)
 
 
 @api.post("/productions/{pid}/scripts")
 async def upload_script(pid: str, file: UploadFile = File(...), ocr: bool = Form(False)):
+    await guard(pid, "manage_scripts")
     await module_on(pid, "scripts")
     fmt = detect(file.filename)
     data = await file.read()
@@ -400,12 +415,15 @@ async def upload_script(pid: str, file: UploadFile = File(...), ocr: bool = Form
 
 @api.get("/scripts/{sid}")
 async def get_script(sid: str):
-    return await get_or_404("scripts", sid)
+    s = await get_or_404("scripts", sid)
+    await guard_member(s["production_id"])
+    return s
 
 
 @api.get("/scripts/{sid}/file")
 async def script_file(sid: str):
     s = await get_or_404("scripts", sid)
+    await guard_member(s["production_id"])
     p = FILES_DIR / s["sha256"]
     if not p.exists():
         fail("ERR_0x1001", "file")
@@ -415,6 +433,7 @@ async def script_file(sid: str):
 @api.get("/scripts/{sid}/verify")
 async def verify_script(sid: str):
     s = await get_or_404("scripts", sid)
+    await guard_member(s["production_id"])
     p = FILES_DIR / s["sha256"]
     actual = hashlib.sha256(p.read_bytes()).hexdigest() if p.exists() else None
     return {"expected": s["sha256"], "actual": actual, "unchanged": actual == s["sha256"]}
@@ -423,6 +442,7 @@ async def verify_script(sid: str):
 @api.delete("/scripts/{sid}")
 async def delete_script(sid: str):
     s = await get_or_404("scripts", sid)
+    await guard(s["production_id"], "manage_scripts")
     await create_restore_point(s["production_id"], f"Automatisch: vóór verwijderen script {s['name']}")
     await db.marks.delete_many({"script_id": sid})
     await db.annotations.delete_many({"script_id": sid})
@@ -433,6 +453,8 @@ async def delete_script(sid: str):
 
 @api.post("/attachments")
 async def upload_attachment(file: UploadFile = File(...)):
+    if not is_owner() and not await db.memberships.find_one({"user_id": current()["user_id"]}, {"_id": 1}):
+        await guard("-", "create")
     data = await file.read()
     return {"sha256": await save_file(data), "name": file.filename, "size": len(data), "mime": file.content_type}
 
@@ -442,18 +464,24 @@ async def get_attachment(sha: str, name: str = "attachment"):
     p = FILES_DIR / sha
     if len(sha) != 64 or not p.exists():
         fail("ERR_0x1001", "attachment")
+    if not is_owner():
+        await guard_blob(sha)
     return FileResponse(p, filename=name)
 
 
 # ---------- categories ----------
 @api.get("/productions/{pid}/categories")
 async def list_categories(pid: str):
-    return await db.categories.find({"production_id": pid}, {"_id": 0}).sort("order", 1).to_list(1000)
+    await guard_member(pid)
+    readable = await readable_categories(pid)
+    cats = await db.categories.find({"production_id": pid}, {"_id": 0}).sort("order", 1).to_list(1000)
+    return [c for c in cats if readable is None or c["id"] in readable]
 
 
 @api.post("/productions/{pid}/categories")
 async def create_category(pid: str, body: CategoryIn):
     await get_or_404("productions", pid)
+    await guard(pid, "manage_categories")
     count = await db.categories.count_documents({"production_id": pid})
     fields = body.fields if body.fields is not None else [dict(f) for f in FIELD_TEMPLATES.get(body.template or "", [])]
     doc = {"id": new_id(), "production_id": pid, **body.model_dump(exclude={"fields"}), "fields": fields, "order": count, "created_at": now()}
@@ -466,6 +494,7 @@ async def create_category(pid: str, body: CategoryIn):
 @api.patch("/categories/{cid}")
 async def patch_category(cid: str, body: CategoryPatch):
     c = await get_or_404("categories", cid)
+    await guard(c["production_id"], "manage_categories")
     upd = body.model_dump(exclude_none=True)
     await db.categories.update_one({"id": cid}, {"$set": upd})
     c = await get_or_404("categories", cid)
@@ -479,6 +508,7 @@ async def patch_category(cid: str, body: CategoryPatch):
 @api.delete("/categories/{cid}")
 async def delete_category(cid: str):
     c = await get_or_404("categories", cid)
+    await guard(c["production_id"], "manage_categories")
     if await db.marks.count_documents({"category_id": cid}):
         fail("ERR_0x1009", c["name"])
     await db.categories.delete_one({"id": cid})
@@ -488,6 +518,7 @@ async def delete_category(cid: str):
 
 async def renumber_plan(cid: str, body: RenumberIn):
     c = await get_or_404("categories", cid)
+    await guard(c["production_id"], "number", cid)
     q = {"category_id": cid}
     if body.script_id:
         q["script_id"] = body.script_id
@@ -535,15 +566,23 @@ async def renumber_apply(cid: str, body: RenumberIn):
 # ---------- marks ----------
 @api.get("/productions/{pid}/marks")
 async def list_marks(pid: str, script_id: Optional[str] = None):
+    await guard_member(pid)
+    readable = await readable_categories(pid)
     q = {"production_id": pid}
     if script_id:
         q["script_id"] = script_id
-    return await db.marks.find(q, {"_id": 0}).sort([("sort_key", 1), ("display", 1)]).to_list(100000)
+    ms = await db.marks.find(q, {"_id": 0}).sort([("sort_key", 1), ("display", 1)]).to_list(100000)
+    return [m for m in ms if readable is None or m["category_id"] in readable]
 
 
 @api.post("/marks")
 async def create_mark(body: MarkIn):
     cat = await get_or_404("categories", body.category_id)
+    if cat["production_id"] != body.production_id:
+        fail("ERR_0x1001", "category")
+    await guard(body.production_id, "create", cat["id"])
+    if body.number:
+        await guard(body.production_id, "number", cat["id"])
     idx = await blocks_index_for(body.script_id)
     anchor = enrich_anchor(body.anchor, idx)
     key = sort_key(anchor, idx)
@@ -559,7 +598,7 @@ async def create_mark(body: MarkIn):
            "display": fmt_number(cat, major, minor), "sort_key": key, "revision": 1, "created_at": now(), "updated_at": now()}
     await db.marks.insert_one(dict(doc))
     doc.pop("_id", None)
-    await audit(body.production_id, "create", "mark", doc["id"], doc["display"])
+    await audit(body.production_id, "create", "mark", doc["id"], doc["display"], category_id=cat["id"], revision=1)
     await touch(body.production_id)
     return doc
 
@@ -570,20 +609,34 @@ async def restore_mark(mark: dict, expected_revision: Optional[int] = None):
     if not all(k in mark for k in ("id", "production_id", "category_id")):
         fail("ERR_0x100C", "mark snapshot incomplete")
     cat = await get_or_404("categories", mark["category_id"])
+    if cat["production_id"] != mark["production_id"]:
+        fail("ERR_0x1001", "category")
+    cur_full = await db.marks.find_one({"id": mark["id"]}, {"_id": 0})
+    if cur_full and cur_full["production_id"] != mark["production_id"]:
+        fail("ERR_0x1001", mark["id"])
+    await guard(mark["production_id"], "update" if cur_full else "create", cat["id"])
+    if cur_full and cur_full["category_id"] != cat["id"]:
+        await guard(mark["production_id"], "delete", cur_full["category_id"])
     await ensure_unique(cat, mark.get("major"), mark.get("minor"), mark["id"])
     cur = await db.marks.find_one({"id": mark["id"]}, {"_id": 0, "revision": 1})
     if expected_revision is not None and cur and cur.get("revision", 1) != expected_revision:
         fail("ERR_0x100D", f"r{cur.get('revision', 1)}")
     mark["revision"] = max(int((cur or {}).get("revision", 0)), int(mark.get("revision", 0))) + 1
     await db.marks.replace_one({"id": mark["id"]}, mark, upsert=True)
-    await audit(mark["production_id"], "restore", "mark", mark["id"], mark.get("display"))
+    await audit(mark["production_id"], "restore", "mark", mark["id"], mark.get("display"), category_id=cat["id"], revision=mark["revision"])
     return mark
 
 
 @api.patch("/marks/{mid}")
 async def patch_mark(mid: str, body: MarkPatch):
     m = await get_or_404("marks", mid)
+    await guard(m["production_id"], "update", m["category_id"])
     upd = body.model_dump(exclude_none=True)
+    if "number" in upd or "locked" in upd:
+        await guard(m["production_id"], "number", m["category_id"])
+    if upd.get("category_id") and upd["category_id"] != m["category_id"]:
+        await guard(m["production_id"], "delete", m["category_id"])
+        await guard(m["production_id"], "create", upd["category_id"])
     expected = upd.pop("expected_revision", None)
     if expected is not None and expected != m.get("revision", 1):
         fail("ERR_0x100D", f"{m['display']} r{m.get('revision', 1)}")
@@ -605,10 +658,11 @@ async def patch_mark(mid: str, body: MarkPatch):
         idx = await blocks_index_for(m.get("script_id"))
         upd["anchor"] = enrich_anchor(upd["anchor"], idx)
         upd["sort_key"] = sort_key(upd["anchor"], idx)
+        upd.update(anchor_review=None, review_candidate=None)
     upd["updated_at"] = now()
     upd["revision"] = int(m.get("revision", 1)) + 1
     await db.marks.update_one({"id": mid}, {"$set": upd})
-    await audit(m["production_id"], "update", "mark", mid, list(upd.keys()))
+    await audit(m["production_id"], "update", "mark", mid, list(upd.keys()), category_id=upd.get("category_id", m["category_id"]), revision=upd["revision"])
     return await get_or_404("marks", mid)
 
 
@@ -629,24 +683,118 @@ async def copy_mark(mid: str, anchor: Optional[dict] = None):
 
 
 @api.delete("/marks/{mid}")
-async def delete_mark(mid: str):
+async def delete_mark(mid: str, expected_revision: Optional[int] = None):
     m = await get_or_404("marks", mid)
+    await guard(m["production_id"], "delete", m["category_id"])
+    if expected_revision is not None and expected_revision != m.get("revision", 1):
+        fail("ERR_0x100D", f"{m['display']} r{m.get('revision', 1)}")
     await db.marks.delete_one({"id": mid})
     await db.annotations.update_many({"mark_id": mid}, {"$set": {"mark_id": None}})
-    await audit(m["production_id"], "delete", "mark", mid, m["display"])
+    await audit(m["production_id"], "delete", "mark", mid, m["display"], category_id=m["category_id"])
     return m
+
+
+# ---------- offline outbox commands (F03, spec 02: operationId + expectedRevision, no silent last-write-wins) ----------
+OUTBOX_KINDS = {"mark.update", "mark.create", "mark.delete"}
+
+
+class CommandIn(BaseModel):
+    operation_id: str
+    kind: str
+    target_id: Optional[str] = None
+    expected_revision: Optional[int] = None
+    payload: dict = {}
+
+
+async def run_command(pid, body: CommandIn):
+    if body.kind == "mark.create":
+        return await create_mark(MarkIn(**{**body.payload, "production_id": pid}))
+    m = await get_or_404("marks", body.target_id or "-")
+    if m["production_id"] != pid:
+        fail("ERR_0x1001", body.target_id)
+    if body.kind == "mark.delete":
+        return await delete_mark(m["id"], body.expected_revision)
+    allowed = {k: v for k, v in body.payload.items() if k in MarkPatch.model_fields and k != "expected_revision"}
+    return await patch_mark(m["id"], MarkPatch(**allowed, expected_revision=body.expected_revision))
+
+
+@api.post("/productions/{pid}/commands")
+async def commands(pid: str, body: CommandIn):
+    await guard_member(pid)
+    if body.kind not in OUTBOX_KINDS:
+        fail("ERR_0x1014", body.kind)
+    if not re.fullmatch(r"[A-Za-z0-9_.:-]{8,80}", body.operation_id):
+        fail("ERR_0x100C", "operation_id")
+    p = current() or {}
+    prev = await db.operations.find_one({"production_id": pid, "operation_id": body.operation_id}, {"_id": 0})
+    if prev:
+        if prev.get("user_id") != p.get("user_id"):
+            fail("ERR_0x1002", "operation_id")
+        return {**prev["response"], "replayed": True}
+    tok = OPERATION.set(body.operation_id)
+    try:
+        resp = {"status": "applied", "mark": await run_command(pid, body)}
+    except HTTPException as e:
+        d = e.detail if isinstance(e.detail, dict) else {"message": str(e.detail)}
+        if d.get("code") == "ERR_0x100D":
+            resp = {"status": "conflict", "reason": "revision", "server": await db.marks.find_one({"id": body.target_id}, {"_id": 0}), "local": body.payload}
+        elif e.status_code == 404 and body.kind != "mark.create":
+            resp = {"status": "conflict", "reason": "deleted", "server": None, "local": body.payload}
+        else:
+            resp = {"status": "rejected", "code": d.get("code"), "message": d.get("message"), "http": e.status_code}
+    finally:
+        OPERATION.reset(tok)
+    await db.operations.insert_one({"id": new_id(), "production_id": pid, "operation_id": body.operation_id, "user_id": p.get("user_id"),
+                                    "device_id": p.get("device_id"), "kind": body.kind, "target_id": body.target_id, "response": resp, "at": now()})
+    return {**resp, "operation_id": body.operation_id}
 
 
 # ---------- annotations ----------
 @api.get("/scripts/{sid}/annotations")
 async def list_annotations(sid: str):
-    return await db.annotations.find({"script_id": sid}, {"_id": 0}).sort("created_at", 1).to_list(20000)
+    s = await get_or_404("scripts", sid)
+    await guard_member(s["production_id"])
+    readable = await readable_categories(s["production_id"])
+    me = (current() or {}).get("user_id", "local")
+    anns = await db.annotations.find({"script_id": sid}, {"_id": 0}).sort("created_at", 1).to_list(20000)
+    return [a for a in anns if ann_visible(a, readable, me)]
+
+
+def ann_visible(a, readable, me):
+    if a.get("layer") == "shared":
+        return readable is None or not a.get("category_id") or a["category_id"] in readable
+    return a.get("owner", "local") in (me, "local") if readable is not None else True
+
+
+async def guard_ann(pid, a):
+    if a.get("layer") == "shared":
+        await guard(pid, "update", a.get("category_id")) if a.get("category_id") else await guard(pid, "update")
+    else:
+        await guard_member(pid)
+        p = current()
+        if not is_owner() and a.get("owner") not in (None, p["user_id"]):
+            await guard(pid, "admin")
+
+
+async def guard_blob(sha):
+    """A device may fetch an attachment only if a readable Mark in one of its productions references it (no blob leak)."""
+    p = current()
+    for m in await db.memberships.find({"user_id": p["user_id"]}, {"_id": 0, "production_id": 1}).to_list(1000):
+        readable = await readable_categories(m["production_id"])
+        async for mk in db.marks.find({"production_id": m["production_id"]}, {"_id": 0, "category_id": 1, "fields": 1}):
+            if mk["category_id"] in readable and sha in json.dumps(mk.get("fields", {})):
+                return
+    await guard("-", "read")
 
 
 @api.post("/annotations")
 async def create_annotation(body: AnnotationIn):
     await module_on(body.production_id, "annotations")
-    doc = {"id": new_id(), **body.model_dump(), "owner": "local", "created_at": now()}
+    s = await get_or_404("scripts", body.script_id)
+    if s["production_id"] != body.production_id:
+        fail("ERR_0x1001", "script")
+    await guard_ann(body.production_id, body.model_dump())
+    doc = {"id": new_id(), **body.model_dump(), "owner": "local" if is_owner() else current()["user_id"], "created_at": now()}
     await db.annotations.insert_one(dict(doc))
     doc.pop("_id", None)
     await audit(body.production_id, "create", "annotation", doc["id"], body.tool)
@@ -658,6 +806,11 @@ async def restore_annotation(a: dict):
     a.pop("_id", None)
     if not all(k in a for k in ("id", "production_id", "script_id")):
         fail("ERR_0x100C", "annotation snapshot incomplete")
+    cur = await db.annotations.find_one({"id": a["id"]}, {"_id": 0})
+    if cur and cur["production_id"] != a["production_id"]:
+        fail("ERR_0x1001", a["id"])
+    await guard_ann(a["production_id"], cur or a)
+    await guard_ann(a["production_id"], a)
     await db.annotations.replace_one({"id": a["id"]}, a, upsert=True)
     return a
 
@@ -665,7 +818,9 @@ async def restore_annotation(a: dict):
 @api.patch("/annotations/{aid}")
 async def patch_annotation(aid: str, body: AnnotationPatch):
     a = await get_or_404("annotations", aid)
+    await guard_ann(a["production_id"], a)
     upd = body.model_dump(exclude_unset=True)
+    await guard_ann(a["production_id"], {**a, **upd})
     await db.annotations.update_one({"id": aid}, {"$set": upd})
     await audit(a["production_id"], "update", "annotation", aid, list(upd.keys()))
     return await get_or_404("annotations", aid)
@@ -674,6 +829,7 @@ async def patch_annotation(aid: str, body: AnnotationPatch):
 @api.delete("/annotations/{aid}")
 async def delete_annotation(aid: str):
     a = await get_or_404("annotations", aid)
+    await guard_ann(a["production_id"], a)
     await db.annotations.delete_one({"id": aid})
     await audit(a["production_id"], "delete", "annotation", aid, a["tool"])
     return a
@@ -737,6 +893,7 @@ async def plan_import(body: ImportIn):
 
 @api.post("/imports/preview")
 async def import_preview(body: ImportIn):
+    await guard(body.production_id, "create")
     plan, _ = await plan_import(body)
     counts = {}
     for p in plan:
@@ -746,6 +903,7 @@ async def import_preview(body: ImportIn):
 
 @api.post("/imports/commit")
 async def import_commit(body: ImportIn):
+    await guard(body.production_id, "create")
     await module_on(body.production_id, "data_import")
     if body.adapter != "generic":
         await module_on(body.production_id, "adapters")
@@ -824,7 +982,11 @@ async def export(pid: str, fmt: str = "pdf", categories: str = "", script_id: st
                  size: str = "A4", orientation: str = "portrait", include_script: bool = False, toc: bool = True, legend: bool = True,
                  width_mm: float = 0, height_mm: float = 0, attachments: bool = True, password: str = "",
                  layers: str = "", page: int = 1, surface: str = "original"):
+    await guard(pid, "export")
     prod = await module_on(pid, "export")
+    readable = await readable_categories(pid)
+    if readable is not None and fmt in ("package", "zip"):
+        await guard(pid, "admin")
     if fmt in ("package", "zip"):
         snap = await snapshot(pid)
         data = ex.build_package(snap, include_files=attachments or fmt == "package", password=password or None)
@@ -835,6 +997,7 @@ async def export(pid: str, fmt: str = "pdf", categories: str = "", script_id: st
     q = {"production_id": pid}
     # Explicit selection wins; otherwise hidden categories (visible=false) are never exported (T10).
     wanted = categories.split(",") if categories else [k for k, c in cats.items() if c.get("visible", True)]
+    wanted = [k for k in wanted if readable is None or k in readable]
     q["category_id"] = {"$in": wanted}
     cats = {k: v for k, v in cats.items() if k in wanted}
     if script_id:
@@ -853,7 +1016,10 @@ async def export(pid: str, fmt: str = "pdf", categories: str = "", script_id: st
     if fmt == "csv":
         return Response(ex.to_csv(rows, cols), media_type="text/csv", headers=disposition(name, "csv"))
     aq = {"production_id": pid, **({"script_id": script_id} if script_id else {})}
+    me = (current() or {}).get("user_id", "local")
     anns = [a for a in await db.annotations.find(aq, {"_id": 0}).to_list(100000)
+            if ann_visible(a, readable, me) and (a.get("layer") != "shared" or not a.get("category_id") or a["category_id"] in wanted)] 
+    anns = [a for a in anns
             if not layers or ("personal" if a.get("layer") != "shared" else f"shared:{a.get('category_id')}") in layers.split(",")]
     if fmt == "svg":
         return Response(ex.annotations_svg(anns, page, surface), media_type="image/svg+xml", headers=disposition(f"{name} p{page}", "svg"))
@@ -951,6 +1117,23 @@ async def restore_backup(bid: str):
 
 
 app.include_router(api)
+app.include_router(collab.router)
+app.include_router(versions.router)
+
+if os.environ.get("UI_DIR"):
+    # LAN host also serves the UI/PWA so tablets load it from the host itself (no internet). Same-origin API via meta tag.
+    from pathlib import Path
+    _ui = Path(os.environ["UI_DIR"]).resolve()
+
+    @app.get("/{path:path}", include_in_schema=False)
+    async def spa(path: str):
+        rel = path.split("static/", 1)[1] if "static/" in path else path
+        for cand in ((_ui / "static" / rel) if "static/" in path else (_ui / rel), _ui / Path(path).name):
+            c = cand.resolve()
+            if path and c.is_file() and _ui in c.parents:
+                return FileResponse(c, headers={"Cache-Control": "no-cache"} if c.name in ("sw.js", "index.html") else {})
+        html = (_ui / "index.html").read_text().replace("<head>", '<head><meta name="ssm-api" content="same-origin">', 1)
+        return Response(html, media_type="text/html", headers={"Cache-Control": "no-cache"})
 app.add_middleware(CORSMiddleware, allow_credentials=True, allow_origins=os.environ.get('CORS_ORIGINS', '*').split(','),
                    allow_methods=["*"], allow_headers=["*"])
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')

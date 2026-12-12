@@ -29,7 +29,7 @@ def hosts(tmp_path_factory):
     for name in ("machine_a", "machine_b"):
         port = free_port()
         env = {k: v for k, v in os.environ.items() if k not in ("MONGO_URL", "DB_NAME")}
-        env.update(STORE="sqlite", DATA_DIR=str(tmp_path_factory.mktemp(name)), CORS_ORIGINS="null")
+        env.update(STORE="sqlite", OWNER_ACCESS="loopback", DATA_DIR=str(tmp_path_factory.mktemp(name)), CORS_ORIGINS="null")
         procs.append(subprocess.Popen([sys.executable, str(BACKEND / "server.py"), "--port", str(port)], cwd=str(BACKEND), env=env,
                                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
         urls.append(f"http://127.0.0.1:{port}/api")
@@ -68,7 +68,7 @@ def test_offline_cross_host_package_roundtrip(hosts):
 
 def _start(data_dir, port):
     env = {k: v for k, v in os.environ.items() if k not in ("MONGO_URL", "DB_NAME")}
-    env.update(STORE="sqlite", DATA_DIR=str(data_dir), CORS_ORIGINS="null")
+    env.update(STORE="sqlite", OWNER_ACCESS="loopback", DATA_DIR=str(data_dir), CORS_ORIGINS="null")
     p = subprocess.Popen([sys.executable, str(BACKEND / "server.py"), "--port", str(port)], cwd=str(BACKEND), env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     for _ in range(60):
         try:

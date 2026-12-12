@@ -10,6 +10,7 @@ import { LeftPanel } from "@/components/ws/LeftPanel";
 import { CenterPanel } from "@/components/ws/CenterPanel";
 import { Inspector } from "@/components/ws/Inspector";
 import { ShowBar } from "@/components/ws/ShowBar";
+import { useLiveEvents } from "@/lib/live";
 
 const WsCtx = createContext(null);
 export const useWs = () => useContext(WsCtx);
@@ -30,17 +31,18 @@ function useWorkspaceData(pid, sid, t) {
   const loadMarks = useCallback(() => http.get(`/productions/${pid}/marks`).then((r) => setMarks(r.data)).catch(err), [pid, err]);
   const loadAnns = useCallback(() => (sid ? http.get(`/scripts/${sid}/annotations`).then((r) => setAnnotations(r.data)).catch(err) : setAnnotations([])), [sid, err]);
   useEffect(() => { loadProduction(); loadCats(); loadScripts(); loadMarks(); }, [loadProduction, loadCats, loadScripts, loadMarks]);
+  const loadScript = useCallback(() => sid && http.get(`/scripts/${sid}`).then((r) => setScript(r.data)).catch(err), [sid, err]);
   useEffect(() => {
     setScript(null);
-    if (sid) http.get(`/scripts/${sid}`).then((r) => setScript(r.data)).catch(err);
+    loadScript();
     loadAnns();
-  }, [sid, loadAnns, err]);
+  }, [sid, loadAnns, loadScript]);
   useEffect(() => {
     const f = () => { loadMarks(); loadAnns(); };
     window.addEventListener("focus", f);
     return () => window.removeEventListener("focus", f);
   }, [loadMarks, loadAnns]);
-  return { production, cats, scripts, script, marks, annotations, loadProduction, loadCats, loadScripts, loadMarks, loadAnns, setMarks, setAnnotations };
+  return { production, cats, scripts, script, marks, annotations, loadScript, loadProduction, loadCats, loadScripts, loadMarks, loadAnns, setMarks, setAnnotations };
 }
 
 function useOps(d, ctx, history, t) {
@@ -145,6 +147,13 @@ export default function Workspace() {
   useEffect(() => { if (!sidState && d.scripts.length) setSidState(d.scripts[0].id); }, [d.scripts, sidState]);
   const setSid = (id) => { setSidState(id); if (routeSid) nav(`/p/${pid}/s/${id}${solo ? "?solo=1" : ""}`, { replace: true }); };
 
+  const live = useLiveEvents(pid, (ents) => {
+    if (ents.has("mark") || ents.has("marks") || ents.has("script_version")) d.loadMarks();
+    if (ents.has("annotation") || ents.has("script_version")) d.loadAnns();
+    if (ents.has("category")) d.loadCats();
+    if (ents.has("script") || ents.has("script_version")) { d.loadScripts(); d.loadScript(); }
+    if (ents.has("production")) d.loadProduction();
+  });
   const history = useHistory(useCallback((e) => notifyError(e, t), [t]));
   const ops = useOps(d, { pid, sid }, history, t);
 
@@ -238,7 +247,7 @@ export default function Workspace() {
     visibleMarks, scriptMarks, ordered, annotations: d.annotations, reload: d, ops, history, doUndo, doRedo, tool, setTool, activeCat,
     setActiveCat, hidden, setHidden, selected, setSelected, selectedMark, selectedAnns, display, setDisplay, view, setView, search,
     setSearch, searchRef, moving, setMoving, placeMark, jumpTo, stepMark, annStyle, setAnnStyle, activeLayer, setActiveLayer,
-    layerState, setLayerState, shown, setPanels, panelGroup, fullscreen, deleteSelected, t,
+    layerState, setLayerState, shown, setPanels, panelGroup, fullscreen, deleteSelected, t, live,
   };
 
   return (

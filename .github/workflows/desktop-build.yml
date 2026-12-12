@@ -22,7 +22,7 @@ jobs:
         with: { python-version: "3.11" }
       - name: Host unit + SQLite tests
         working-directory: backend
-        env: { STORE: sqlite, DATA_DIR: ${{ runner.temp }}/ssm-ci }
+        env: { STORE: sqlite, OWNER_ACCESS: loopback, DATA_DIR: ${{ runner.temp }}/ssm-ci }
         run: |
           pip install -r requirements.txt pyinstaller
           python -m pytest tests/test_core.py tests/test_store_sqlite.py tests/test_cross_host.py -n 0 -q

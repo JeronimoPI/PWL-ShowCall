@@ -34,7 +34,7 @@ def test_sqlite_store_crud_query_sort_and_persistence():
     assert run(go()) == 3
     s.close()
     s2 = SqliteStore(d / "p.db")
-    assert s2.schema_version() == 1
+    assert s2.schema_version() == 2
     assert run(s2.marks.count_documents({})) == 3
     assert s2.conn.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
 

@@ -1,7 +1,9 @@
 import axios from "axios";
 import { toast } from "sonner";
 
-export const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
+const SAME_ORIGIN = typeof document !== "undefined" && document.querySelector('meta[name="ssm-api"]')?.content === "same-origin";
+export const ORIGIN = SAME_ORIGIN ? window.location.origin : process.env.REACT_APP_BACKEND_URL;
+export const API = `${ORIGIN}/api`;
 export const http = axios.create({ baseURL: API });
 
 export const errMsg = (e, t = (s) => s) => {

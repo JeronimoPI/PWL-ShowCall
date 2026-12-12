@@ -1,5 +1,7 @@
+import asyncio
 import os
 import re
+from contextvars import ContextVar
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
@@ -37,6 +39,13 @@ ERRORS = {
     "ERR_0x100D": (409, "Revision conflict: the Mark was changed elsewhere"),
     "ERR_0x100E": (422, "Unsafe or corrupt package"),
     "ERR_0x100F": (409, "Package schema is newer than this app"),
+    "ERR_0x1010": (401, "Token revoked, expired or invalid"),
+    "ERR_0x1011": (401, "Pairing or sign-in required"),
+    "ERR_0x1012": (403, "Permission denied"),
+    "ERR_0x1013": (401, "Pairing code invalid, used or expired"),
+    "ERR_0x1014": (422, "Command not allowed in the offline queue"),
+    "ERR_0x1015": (423, "Script version is locked or not editable"),
+    "ERR_0x1016": (422, "Unsafe network binding"),
 }
 SCHEMA_VERSION = 1
 MAX_PACKAGE_BYTES = 2 * 1024 ** 3
@@ -65,9 +74,41 @@ async def get_or_404(coll: str, _id: str) -> dict:
     return doc
 
 
-async def audit(production_id, action, entity, entity_id, detail=""):
-    await db.audit.insert_one({"id": new_id(), "production_id": production_id, "action": action, "entity": entity,
-                               "entity_id": entity_id, "detail": str(detail)[:500], "user": "local", "at": now()})
+PRINCIPAL = ContextVar("principal", default=None)
+OPERATION = ContextVar("operation", default=None)
+SUBSCRIBERS: dict = {}
+_seq_lock = asyncio.Lock()
+_seq: dict = {}
+
+
+def publish(pid, ev):
+    for q in list(SUBSCRIBERS.get(pid, ())):
+        q.put_nowait(ev)
+
+
+async def emit(production_id, action, entity, entity_id, category_id=None, revision=None, actor="local", device=None):
+    """Append a monotone per-production event (spec 02: lastEventSeq, missed events) and push it to live subscribers."""
+    async with _seq_lock:
+        if production_id not in _seq:
+            last = await db.events.find({"production_id": production_id}, {"_id": 0, "seq": 1}).sort("seq", -1).limit(1).to_list(1)
+            _seq[production_id] = last[0]["seq"] if last else 0
+        _seq[production_id] += 1
+        ev = {"id": new_id(), "production_id": production_id, "seq": _seq[production_id], "action": action, "entity": entity,
+              "entity_id": entity_id, "category_id": category_id, "revision": revision, "actor": actor, "device_id": device,
+              "operation_id": OPERATION.get(), "at": now()}
+        await db.events.insert_one(dict(ev))
+    publish(production_id, ev)
+    return ev
+
+
+async def audit(production_id, action, entity, entity_id, detail="", category_id=None, revision=None):
+    p = PRINCIPAL.get() or {}
+    actor, device = p.get("name", "local"), p.get("device_id")
+    await db.audit.insert_one({"id": new_id(), "production_id": production_id, "action": action, "entity": entity, "entity_id": entity_id,
+                               "detail": str(detail)[:500], "user": actor, "user_id": p.get("user_id"), "device_id": device,
+                               "operation_id": OPERATION.get(), "at": now()})
+    if production_id:
+        await emit(production_id, action, entity, entity_id, category_id, revision, actor, device)
 
 
 def parse_number(s):

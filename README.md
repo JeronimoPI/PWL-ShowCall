@@ -23,7 +23,7 @@ docs/               ADRs 0001–0007, risk register, migration plan, test plan +
 cd backend && pip install -r requirements.txt
 python -m pytest tests/test_core.py tests/test_store_sqlite.py tests/test_cross_host.py -n 0 -q
 # 2. API/acceptance suite against a desktop (SQLite) host
-STORE=sqlite DATA_DIR=/tmp/ssm CORS_ORIGINS='*' SSM_TEST_HOOKS=1 python server.py --port 8790 &
+STORE=sqlite OWNER_ACCESS=loopback DATA_DIR=/tmp/ssm CORS_ORIGINS='*' SSM_TEST_HOOKS=1 python server.py --port 8790 &
 SSM_API_BASE=http://127.0.0.1:8790 python -m pytest tests/test_acceptance.py tests/test_ssm_api.py -q
 # 3. host binary
 pip install pyinstaller

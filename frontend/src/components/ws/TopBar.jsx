@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Undo2, Redo2, ZoomIn, ZoomOut, Maximize, ExternalLink, Upload, Download, Tags, SlidersHorizontal, Settings2, PanelLeft, PanelRight, PanelBottom, ChevronLeft, AArrowUp, AArrowDown, ArrowLeftRight } from "lucide-react";
+import { Undo2, Redo2, ZoomIn, ZoomOut, Maximize, ExternalLink, Upload, Download, Tags, SlidersHorizontal, Settings2, PanelLeft, PanelRight, PanelBottom, ChevronLeft, AArrowUp, AArrowDown, ArrowLeftRight, Users, GitBranch, Lock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -13,6 +13,8 @@ import { ImportDialog } from "./ImportDialog";
 import { ExportDialog } from "./ExportDialog";
 import { SettingsDialog } from "./SettingsDialog";
 import { ProductionDialog } from "./ProductionDialog";
+import { CollabDialog } from "./CollabDialog";
+import { VersionsDialog } from "./VersionsDialog";
 
 export const IconBtn = ({ tip, testid, children, ...p }) => (
   <Tooltip>
@@ -26,6 +28,7 @@ export function TopBar() {
   const { t, production, history, shown, setPanels } = ws;
   const s = useSettings();
   const [dlg, setDlg] = useState(null);
+  const reviewCount = ws.marks.filter((m) => m.script_id === ws.sid && m.anchor_review).length;
   const popOut = () => ws.sid && window.open(`${window.location.protocol === "file:" ? window.location.href.split("#")[0] + "#" : ""}/p/${ws.pid}/s/${ws.sid}?solo=1`, `ssm-${ws.sid}-${Date.now()}`, "width=1100,height=900");
   return (
     <header className="flex h-12 shrink-0 items-center gap-2 border-b bg-card/60 px-3 backdrop-blur" data-testid="top-bar">
@@ -63,13 +66,23 @@ export function TopBar() {
       <Button variant="ghost" size="sm" className="h-8 text-xs" data-testid="categories-btn" onClick={() => setDlg("categories")}><Tags className="mr-1.5 h-4 w-4" />{t("Categories")}</Button>
       <Button variant="ghost" size="sm" className="h-8 text-xs" data-testid="import-btn" onClick={() => setDlg("import")}><Upload className="mr-1.5 h-4 w-4" />{t("Import")}</Button>
       <Button size="sm" className="h-8 text-xs" data-testid="export-btn" onClick={() => setDlg("export")}><Download className="mr-1.5 h-4 w-4" />{t("Export")}</Button>
+      <Button variant="ghost" size="sm" className="h-8 text-xs" data-testid="versions-btn" disabled={!ws.sid} onClick={() => setDlg("versions")}>
+        {ws.script?.show_locked ? <Lock className="mr-1.5 h-4 w-4 text-destructive" /> : <GitBranch className="mr-1.5 h-4 w-4" />}{t("Versions")}
+        <span className="ml-1 font-mono text-[10px] text-muted-foreground" data-testid="script-version-label">v{ws.script?.version || 1}</span>
+        {reviewCount > 0 && <span data-testid="review-badge" className="ml-1.5 rounded bg-[hsl(var(--gold))] px-1 font-mono text-[10px] text-black">{reviewCount}</span>}
+      </Button>
+      <Button variant="ghost" size="sm" className="h-8 text-xs" data-testid="collab-btn" onClick={() => setDlg("collab")}><Users className="mr-1.5 h-4 w-4" />{t("Team")}</Button>
       <IconBtn tip={t("Production settings")} testid="production-dialog-btn" onClick={() => setDlg("production")}><SlidersHorizontal className="h-4 w-4" /></IconBtn>
       <IconBtn tip={t("Settings")} testid="settings-btn" onClick={() => setDlg("settings")}><Settings2 className="h-4 w-4" /></IconBtn>
-      <span data-testid="offline-status" title={t("Standalone · offline")} className="ml-1 h-2 w-2 rounded-full bg-emerald-500 shadow-[0_0_8px] shadow-emerald-500" />
+      <span data-testid="offline-status" data-state={ws.live?.state} title={ws.live?.state === "live" ? t("Host connected · live changes on") : t("Host not reachable — showing last loaded data")}
+        className={`ml-1 h-2 w-2 rounded-full shadow-[0_0_8px] ${ws.live?.state === "live" ? "bg-emerald-500 shadow-emerald-500" : "bg-[hsl(var(--gold))] shadow-[hsl(var(--gold))]"}`} />
+      <span data-testid="live-status" className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">{ws.live?.state === "live" ? t("Live") : t("Offline")}</span>
       <CategoriesDialog open={dlg === "categories"} onOpenChange={(o) => setDlg(o ? "categories" : null)} />
       <ImportDialog open={dlg === "import"} onOpenChange={(o) => setDlg(o ? "import" : null)} />
       <ExportDialog open={dlg === "export"} onOpenChange={(o) => setDlg(o ? "export" : null)} />
       <SettingsDialog open={dlg === "settings"} onOpenChange={(o) => setDlg(o ? "settings" : null)} ws={ws} />
+      <CollabDialog open={dlg === "collab"} onOpenChange={(o) => setDlg(o ? "collab" : null)} />
+      <VersionsDialog open={dlg === "versions"} onOpenChange={(o) => setDlg(o ? "versions" : null)} />
       <ProductionDialog open={dlg === "production"} onOpenChange={(o) => setDlg(o ? "production" : null)} />
     </header>
   );

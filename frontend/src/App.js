@@ -5,6 +5,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { SettingsProvider, useSettings } from "@/lib/settings";
 import Library from "@/pages/Library";
 import Workspace from "@/pages/Workspace";
+import Mobile from "@/pages/Mobile";
 
 function Shell() {
   const { theme } = useSettings();
@@ -16,6 +17,7 @@ function Shell() {
           <Route path="/" element={<Library />} />
           <Route path="/p/:pid" element={<Workspace />} />
           <Route path="/p/:pid/s/:sid" element={<Workspace />} />
+          <Route path="/m/*" element={<Mobile />} />
         </Routes>
       </Router>
       <Toaster theme={theme} position="bottom-right" richColors closeButton />
