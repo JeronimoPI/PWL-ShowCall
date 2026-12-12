@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { CategoryIcon } from "@/components/Brand";
+import { CategoryIcon, ink } from "@/components/Brand";
 import { useWs } from "@/pages/Workspace";
 
 export function useSize() {
@@ -26,7 +26,7 @@ export function MarkPill({ m, compact = false }) {
       onMouseDown={(e) => e.stopPropagation()} onMouseUp={(e) => e.stopPropagation()}
       onClick={(e) => { e.stopPropagation(); ws.setSelected({ type: "mark", ids: [m.id] }); }}
       className={`pill-pop mx-0.5 inline-flex select-none items-center gap-1 whitespace-nowrap rounded-sm border px-1 align-baseline font-mono text-[0.62em] font-semibold leading-[1.5] transition-transform hover:-translate-y-px ${sel ? "ring-2 ring-offset-1 ring-offset-background" : ""}`}
-      style={{ color: c.color, borderColor: `${c.color}88`, background: `${c.color}22`, "--tw-ring-color": c.color }}>
+      style={{ color: ink(c.color), borderColor: ink(c.color), background: `${c.color}22`, "--tw-ring-color": c.color }}>
       <CategoryIcon name={c.icon} className="h-[0.9em] w-[0.9em]" />{compact ? c.prefix : m.display}
     </button>
   );

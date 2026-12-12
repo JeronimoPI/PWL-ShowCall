@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
-import { CategoryBadge, CategoryIcon } from "@/components/Brand";
+import { CategoryBadge, CategoryIcon, ink } from "@/components/Brand";
 import { http, notifyError } from "@/lib/api";
 import { useWs } from "@/pages/Workspace";
 import { IconBtn } from "./TopBar";
@@ -46,7 +46,7 @@ function ScriptsSection() {
         <IconBtn tip={t("Import script, plan or image")} testid="upload-script-btn" disabled={busy} onClick={() => fileRef.current.click()}><FilePlus2 className="h-4 w-4" /></IconBtn>
         <input ref={fileRef} type="file" hidden multiple data-testid="upload-script-input" accept=".pdf,.docx,.txt,.md,.png,.jpg,.jpeg,.webp,.tif,.tiff" onChange={(e) => { upload([...e.target.files]); e.target.value = ""; }} />
       </div>
-      <div className="space-y-0.5">
+      <div className="scroll-thin max-h-32 space-y-0.5 overflow-y-auto">
         {ws.scripts.map((s) => (
           <div key={s.id} data-testid={`script-item-${s.id}`} className={`group flex items-center gap-2 rounded-sm px-2 py-1.5 text-sm ${s.id === ws.sid ? "bg-accent text-foreground" : "text-muted-foreground hover:bg-accent/50"}`}>
             <button className="flex min-w-0 flex-1 items-center gap-2 text-left" onClick={() => ws.setSid(s.id)} data-testid={`open-script-${s.id}`}>
@@ -80,8 +80,8 @@ function CategoryTree() {
         {ws.cats.map((c) => (
           <div key={c.id} className={`flex items-center gap-2 rounded-sm px-2 py-1 ${ws.activeCat === c.id ? "bg-accent ring-1 ring-inset" : "hover:bg-accent/50"}`} style={ws.activeCat === c.id ? { "--tw-ring-color": `${c.color}88` } : undefined}>
             <button role="radio" aria-checked={ws.activeCat === c.id} data-testid={`category-${c.prefix}`} onClick={() => ws.setActiveCat(c.id)} className="flex min-w-0 flex-1 items-center gap-2 text-left text-sm">
-              <CategoryIcon name={c.icon} className="h-3.5 w-3.5 shrink-0" style={{ color: c.color }} />
-              <span className="w-10 font-mono text-[11px] font-semibold" style={{ color: c.color }}>{c.prefix}</span>
+              <CategoryIcon name={c.icon} className="h-3.5 w-3.5 shrink-0" style={{ color: ink(c.color) }} />
+              <span className="w-10 font-mono text-[11px] font-semibold" style={{ color: ink(c.color) }}>{c.prefix}</span>
               <span className={`truncate ${ws.hidden.has(c.id) ? "line-through opacity-50" : ""}`}>{t(c.name)}</span>
             </button>
             <span className="font-mono text-[10px] text-muted-foreground">{counts[c.id] || 0}</span>

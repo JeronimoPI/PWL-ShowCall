@@ -42,7 +42,7 @@ export function TopBar() {
         <ToggleGroupItem value="original" data-testid="view-original" className="h-8 px-2.5 text-xs">{t("Original")}</ToggleGroupItem>
       </ToggleGroup>
       <Select value={ws.display} onValueChange={ws.setDisplay}>
-        <SelectTrigger className="h-8 w-[170px] text-xs" data-testid="display-mode-select"><SelectValue /></SelectTrigger>
+        <SelectTrigger className="h-8 w-[210px] text-xs" data-testid="display-mode-select"><SelectValue /></SelectTrigger>
         <SelectContent>
           {["auto", "inline", "margin", "highlight", "mixed"].map((m) => <SelectItem key={m} value={m}>{t(`display.${m}`)}</SelectItem>)}
         </SelectContent>

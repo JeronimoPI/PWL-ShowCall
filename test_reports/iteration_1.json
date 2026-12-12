@@ -1,0 +1,49 @@
+{
+  "summary": "First full test of PWL Show Script Manager. I ran 27 backend pytest tests against the public URL: 26 pass and 1 fails. The failure is a real bug: exports return 500 when the production name has characters outside latin-1. Playwright UI testing covered Library, Workspace, placing Marks, Inspector, undo/redo, annotations and layers, script uploads with fingerprint check and the PDF original view, Categories with renumbering, Import (CSV and clipboard), Export, Production dialog (modules and restore points), Settings (language, theme, shortcuts, layouts), keyboard shortcuts and pop-out. Every requested flow worked. All destructive tests ran on a full TEST_ copy of the sample production, and every TEST_ record was deleted at the end. The sample production 'De Lichtjesparade' was not changed: 11 marks, 1 script, 9 categories.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "GET /api/productions/{id}/export (all formats: csv/pdf/xlsx/docx/json/package/zip)", "issue": "Returns 500 (UnicodeEncodeError: 'latin-1' codec can't encode character) when the production name (or the export title) contains characters outside latin-1, such as the em dash '—' common in Dutch titles, Greek letters or emoji. The cause is the raw f'attachment; filename=\"{name}.ext\"' Content-Disposition header, which Starlette encodes as latin-1. Fix: send an ASCII fallback plus RFC 5987 \"filename*=UTF-8''\" + urllib.parse.quote(name). Reproduce by creating a production named 'TEST_Ωmega — show' and exporting with fmt=csv.", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "DELETE /api/productions/{id}", "issue": "Leaves the production's audit entries orphaned in the db.audit collection, and its stored files in DATA_DIR are never cleaned up."},
+      {"endpoint": "POST /api/packages/import", "issue": "The imported production keeps exactly the same name as the source, so the Library shows two identical cards. Consider adding a suffix such as '(geïmporteerd)'."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "lib/api.js downloadBlob + notifyError", "issue": "Export calls use responseType 'blob', so on an error e.response.data is a Blob and the structured error code is lost. Example: with the export module disabled the user sees 'ERR_0x10FF · Request failed with status code 403' instead of ERR_0x1007. Parse the Blob with JSON.parse(await blob.text()) before calling errMsg. Once the backend sends filename*=, downloadBlob must also parse it.", "selector": "[data-testid=export-run-btn]", "priority": "MEDIUM"},
+      {"component": "SettingsDialog shortcuts", "issue": "There is no conflict check when rebinding. Binding Pen to 'v' leaves both Select and Pen on 'v', Select wins and Pen silently becomes unreachable.", "selector": "[data-testid^=shortcut-]", "priority": "LOW"},
+      {"component": "InlineView click placement", "issue": "Clicking with the mark tool places the pill at the exact caret offset, so it can split a word ('ME[LX 005.1]ESTER VONK'). Consider snapping to the nearest word boundary.", "selector": "[data-testid=inline-view]", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Workspace light theme", "issues": ["The FS (Volgspot) category colour is white, so in light theme the FS 001 pill and its underline cannot be seen on the white paper.", "LX gold/yellow pills and DEC grey have very low contrast on white in light theme. Use theme-aware darker variants."]},
+      {"screen": "Workspace top bar / toolbar", "issues": ["The 'Weergave: per categorie' select is too narrow (w-[170px]) and the Dutch text is truncated.", "When the mark tool is active the hint text appears in the toolbar, wraps onto two lines and shifts the tool icons."]},
+      {"screen": "Left panel", "issues": ["With 4 scripts uploaded the categories list is cut off: FS and SM are pushed out of view and there is no clear scroll affordance."]},
+      {"screen": "Import dialog / Library open package", "issues": ["Native unstyled file inputs ('Choose File / No file chosen', English browser text in the Dutch UI)."]},
+      {"screen": "Image script inline view", "issues": ["Selecting an image script in Inline view shows only the hint text. Consider switching to Original view automatically."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_ssm_api.py", "/app/backend/tests/test_core.py", "/app/test_reports/pytest/pytest_results.xml"],
+  "action_items": [
+    "HIGH: Fix the Content-Disposition header in server.py export() (lines ~789-835) to use RFC 5987 filename* encoding with an ASCII fallback. Exports currently fail with 500 for names containing '—' or other non-latin-1 characters. Then update frontend downloadBlob to parse filename*.",
+    "Parse Blob error bodies in the downloadBlob/export preview error paths so ERR_ codes (e.g. ERR_0x1007) are shown to the user.",
+    "Fix light-theme contrast for white/yellow/grey category pills (FS white is invisible on paper).",
+    "Optional: shortcut conflict detection; word-boundary snapping for click-placed Marks; widen the display-mode select; clean up audit entries on production delete."
+  ],
+  "critical_code_review_comments": [
+    "server.py is 876 lines and should be split into routers (productions, scripts, marks, imports, exports).",
+    "export(): every Content-Disposition uses the raw prod['name'] or title, which causes the latin-1 crash (see backend critical).",
+    "restore_rp() replaces whole collections with delete_many + insert_many and no transaction; a crash in between loses data. Acceptable offline, but worth noting.",
+    "POST /marks/restore and /annotations/restore accept a raw dict without Pydantic validation; a malformed body (missing category_id) gives a 500 KeyError.",
+    "Inline annotations are stored as coordinates relative to the container width, so they drift from the text when font size or zoom changes and the text reflows (seen with text and arrow annotations).",
+    "The ExportDialog default category selection is LX only, and it also filters the CSV/XLSX/JSON exports. Users may expect all categories in data exports."
+  ],
+  "updated_files": ["/app/backend/tests/test_ssm_api.py"],
+  "success_rate": {"backend": "96% (26/27; the 1 failure is the unicode export bug)", "frontend": "~95% (all requested flows work; only design and minor issues)"},
+  "seed_data_creation": "No seed data created. I used TEST_ productions (a full duplicate of the sample, an imported package copy, TEST_ui_prod and pytest-created productions) and deleted all of them by id. Only the sample production remains.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run the backend tests with: cd /app/backend && python -m pytest tests/ -n 0 (pytest.ini adds xdist args; -n 0 is needed). test_ssm_api.py creates and cleans up its own productions. test_export_unicode_production_name fails until the Content-Disposition fix. Fixtures: /app/tests/fixtures (cues.csv, sample_script.pdf, sample_script.docx). For UI tests, duplicate the sample in full via POST /api/productions/{sample_id}/duplicate {mode:'full', name:'TEST_...'} and delete it afterwards. Headless Chromium shows the PDF preview iframe blank and triggers a download, which is expected headless behaviour. Verified working: auto numbering LX 005, point numbers 5.1, ERR_0x1002/1003/1006/1008/100B, copy gives .x point numbers, move, delete with undo, renumber keeps locked marks, prefix/padding change re-renders pills, import conflict detection plus undo, clipboard import, encrypted .ssmx round trip, restore points, nl/en switch, theme, shortcut rebinding, layouts save/apply/export, pop-out window.",
+  "rca of the issue": "Export 500: Starlette's Response encodes header values as latin-1. server.py export() builds headers={'Content-Disposition': f'attachment; filename=\"{name}.csv\"'} from the user-provided production name, so any character outside latin-1 (e.g. U+2014 em dash, U+03A9) raises UnicodeEncodeError and returns 500. Reproduce: POST /api/productions {name:'TEST_Ωmega — show'}, then GET /api/productions/{id}/export?fmt=csv returns 500, and the backend log shows UnicodeEncodeError latin-1. Mitigation: from urllib.parse import quote; header = f\"attachment; filename=\\\"{ascii_fallback}.{ext}\\\"; filename*=UTF-8''{quote(name)}.{ext}\"."
+}

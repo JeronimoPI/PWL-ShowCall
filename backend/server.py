@@ -2,6 +2,8 @@ import hashlib
 import json
 import logging
 import os
+import re
+from urllib.parse import quote
 from contextlib import suppress
 from typing import Optional
 from fastapi import FastAPI, APIRouter, UploadFile, File, Form, Query
@@ -175,6 +177,11 @@ class RestorePointIn(BaseModel):
 
 
 # ---------- helpers ----------
+def disposition(name: str, ext: str, kind: str = "attachment") -> dict:
+    ascii_name = re.sub(r'[^A-Za-z0-9 ._()-]+', "_", name).strip() or "export"
+    return {"Content-Disposition": f"{kind}; filename=\"{ascii_name}.{ext}\"; filename*=UTF-8''{quote(name)}.{ext}"}
+
+
 async def module_on(pid, key):
     p = await get_or_404("productions", pid)
     if not p.get("modules", DEFAULT_MODULES).get(key, True):
@@ -279,7 +286,7 @@ async def patch_production(pid: str, body: ProductionPatch):
 @api.delete("/productions/{pid}")
 async def delete_production(pid: str):
     await get_or_404("productions", pid)
-    for coll in ("categories", "scripts", "marks", "annotations", "imports", "restore_points"):
+    for coll in ("categories", "scripts", "marks", "annotations", "imports", "restore_points", "audit"):
         await db[coll].delete_many({"production_id": pid})
     await db.productions.delete_one({"id": pid})
     return {"ok": True}
@@ -548,6 +555,8 @@ async def create_mark(body: MarkIn):
 @api.post("/marks/restore")
 async def restore_mark(mark: dict):
     mark.pop("_id", None)
+    if not all(k in mark for k in ("id", "production_id", "category_id")):
+        fail("ERR_0x100C", "mark snapshot incomplete")
     cat = await get_or_404("categories", mark["category_id"])
     await ensure_unique(cat, mark.get("major"), mark.get("minor"), mark["id"])
     await db.marks.replace_one({"id": mark["id"]}, mark, upsert=True)
@@ -625,6 +634,8 @@ async def create_annotation(body: AnnotationIn):
 @api.post("/annotations/restore")
 async def restore_annotation(a: dict):
     a.pop("_id", None)
+    if not all(k in a for k in ("id", "production_id", "script_id")):
+        fail("ERR_0x100C", "annotation snapshot incomplete")
     await db.annotations.replace_one({"id": a["id"]}, a, upsert=True)
     return a
 
@@ -786,7 +797,7 @@ async def export(pid: str, fmt: str = "pdf", categories: str = "", script_id: st
         data = ex.build_package(snap, include_files=attachments or fmt == "package", password=password or None)
         ext = "ssmx" if password else ("ssm" if fmt == "package" else "zip")
         await audit(pid, "export", "production", pid, fmt)
-        return Response(data, media_type="application/octet-stream", headers={"Content-Disposition": f'attachment; filename="{prod["name"]}.{ext}"'})
+        return Response(data, media_type="application/octet-stream", headers=disposition(prod["name"], ext))
     cats = {c["id"]: c for c in await db.categories.find({"production_id": pid}, {"_id": 0}).sort("order", 1).to_list(1000)}
     q = {"production_id": pid}
     if categories:
@@ -806,13 +817,13 @@ async def export(pid: str, fmt: str = "pdf", categories: str = "", script_id: st
     name = title or prod["name"]
     await audit(pid, "export", "production", pid, fmt)
     if fmt == "csv":
-        return Response(ex.to_csv(rows, cols), media_type="text/csv", headers={"Content-Disposition": f'attachment; filename="{name}.csv"'})
+        return Response(ex.to_csv(rows, cols), media_type="text/csv", headers=disposition(name, "csv"))
     if fmt == "json":
         body = json.dumps({"production": prod["name"], "categories": list(cats.values()), "marks": marks}, ensure_ascii=False, indent=1)
-        return Response(body, media_type="application/json", headers={"Content-Disposition": f'attachment; filename="{name}.json"'})
+        return Response(body, media_type="application/json", headers=disposition(name, "json"))
     if fmt == "xlsx":
         return Response(ex.to_xlsx(rows, cols, name), media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                        headers={"Content-Disposition": f'attachment; filename="{name}.xlsx"'})
+                        headers=disposition(name, "xlsx"))
     swm = []
     if include_script:
         sq = {"production_id": pid, **({"id": script_id} if script_id else {})}
@@ -830,9 +841,9 @@ async def export(pid: str, fmt: str = "pdf", categories: str = "", script_id: st
     if fmt == "docx":
         data = ex.to_docx(prod, rows, cols, [(s, [(b, [t for t, _ in tg]) for b, tg in bl]) for s, bl in swm], opts)
         return Response(data, media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-                        headers={"Content-Disposition": f'attachment; filename="{name}.docx"'})
+                        headers=disposition(name, "docx"))
     data = ex.to_pdf(prod, rows, cols, cats, swm, opts)
-    return Response(data, media_type="application/pdf", headers={"Content-Disposition": f'inline; filename="{name}.pdf"'})
+    return Response(data, media_type="application/pdf", headers=disposition(name, "pdf", "inline"))
 
 
 @api.post("/packages/import")
@@ -840,7 +851,7 @@ async def import_package(file: UploadFile = File(...), password: str = Form(""))
     project, files = ex.read_package(await file.read(), password or None)
     if project.get("format") != "pwl-ssm":
         fail("ERR_0x100C", "not a PWL SSM package")
-    pid = await clone_production(project, project["production"]["name"], "full", files)
+    pid = await clone_production(project, f'{project["production"]["name"]} (import)', "full", files)
     return await get_or_404("productions", pid)
 
 

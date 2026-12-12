@@ -150,6 +150,7 @@ export default function Workspace() {
 
   useEffect(() => { sessionStorage.setItem(`ssm.hidden.${pid}`, JSON.stringify([...hidden])); }, [hidden, pid]);
   useEffect(() => { if (!activeCat && d.cats.length) setActiveCat(d.cats.find((c) => c.prefix === "LX")?.id || d.cats[0].id); }, [d.cats, activeCat]);
+  useEffect(() => { if (d.script?.format === "image") setView("original"); }, [d.script]);
   const catMap = useMemo(() => Object.fromEntries(d.cats.map((c) => [c.id, c])), [d.cats]);
   const visibleMarks = useMemo(() => d.marks.filter((m) => !hidden.has(m.category_id) && catMap[m.category_id]?.visible !== false), [d.marks, hidden, catMap]);
   const scriptMarks = useMemo(() => visibleMarks.filter((m) => m.script_id === sid), [visibleMarks, sid]);

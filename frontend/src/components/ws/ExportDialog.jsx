@@ -9,7 +9,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { CategoryBadge } from "@/components/Brand";
-import { http, notifyError, downloadBlob } from "@/lib/api";
+import { http, notifyError, downloadBlob, blobError } from "@/lib/api";
 import { useSettings } from "@/lib/settings";
 import { useWs } from "@/pages/Workspace";
 
@@ -35,7 +35,7 @@ export function ExportDialog({ open, onOpenChange }) {
   const [cats, setCats] = useState([]);
   const [o, setO] = useState({ script_id: NONE, pages: "", title: "", header: "", footer: "", version: "v1", bw: false, toc: true, legend: true, size: "A4", orientation: "portrait", width_mm: 210, height_mm: 297, password: "" });
   const [previewUrl, setPreviewUrl] = useState(null);
-  useEffect(() => { if (open && !cats.length) setCats(ws.cats.filter((c) => c.prefix === "LX").map((c) => c.id)); }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (open && !cats.length) setCats(ws.cats.map((c) => c.id)); }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => previewUrl && URL.revokeObjectURL(previewUrl), [previewUrl]);
   const params = (key) => {
     const f = FORMATS.find((x) => x[0] === key)[2];
@@ -58,7 +58,7 @@ export function ExportDialog({ open, onOpenChange }) {
     try {
       const r = await http.get(`/productions/${ws.pid}/export`, { params: params(key), responseType: "blob" });
       setPreviewUrl(URL.createObjectURL(r.data));
-    } catch (e) { notifyError(e, t); }
+    } catch (e) { notifyError(await blobError(e), t); }
   };
   const savePreset = () => { const name = window.prompt(t("Preset name")); if (name) s.set((p) => ({ exportPresets: [...(p.exportPresets || []).filter((x) => x.name !== name), { name, sel, cats, o: { ...o, password: "" } }] })); };
   const loadPreset = (name) => { const p = s.exportPresets.find((x) => x.name === name); if (p) { setSel(p.sel); setCats(p.cats); setO({ ...o, ...p.o }); } };

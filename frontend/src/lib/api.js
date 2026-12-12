@@ -12,10 +12,19 @@ export const errMsg = (e, t = (s) => s) => {
 
 export const notifyError = (e, t) => toast.error(errMsg(e, t));
 
+export async function blobError(e) {
+  if (e?.response?.data instanceof Blob) {
+    try { e.response.data = JSON.parse(await e.response.data.text()); } catch { /* not JSON */ }
+  }
+  return e;
+}
+
 export async function downloadBlob(path, params, fallbackName) {
-  const res = await http.get(path, { params, responseType: "blob" });
+  const res = await http.get(path, { params, responseType: "blob" }).catch(async (e) => { throw await blobError(e); });
   const cd = res.headers["content-disposition"] || "";
-  const name = decodeURIComponent((cd.match(/filename="?([^";]+)"?/) || [])[1] || fallbackName);
+  const star = cd.match(/filename\*=UTF-8''([^;]+)/i);
+  const plain = cd.match(/filename="?([^";]+)"?/);
+  const name = star ? decodeURIComponent(star[1]) : plain ? plain[1] : fallbackName;
   const url = URL.createObjectURL(res.data);
   const a = document.createElement("a");
   a.href = url;

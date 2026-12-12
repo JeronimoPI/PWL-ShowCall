@@ -100,7 +100,11 @@ export function SettingsDialog({ open, onOpenChange, ws }) {
             <div className="col-span-2"><Label>{t("Your name (for personal layers)")}</Label><Input data-testid="settings-username" value={s.userName} onChange={(e) => s.set({ userName: e.target.value })} /></div>
           </TabsContent>
           <TabsContent value="shortcuts">
-            <div className="max-h-[50vh] overflow-auto">{Object.keys(DEFAULT_SHORTCUTS).map((k) => <ShortcutRow key={k} k={k} t={t} value={s.shortcuts[k]} onSet={(c) => s.set((p) => ({ shortcuts: { ...p.shortcuts, [k]: c } }))} />)}</div>
+            <div className="max-h-[50vh] overflow-auto">{Object.keys(DEFAULT_SHORTCUTS).map((k) => <ShortcutRow key={k} k={k} t={t} value={s.shortcuts[k] || "—"} onSet={(c) => {
+              const clash = Object.keys(s.shortcuts).find((x) => x !== k && s.shortcuts[x] === c);
+              if (clash) toast.warning(`${c}: ${t(`action.${clash}`)} → —`);
+              s.set((p) => ({ shortcuts: { ...p.shortcuts, ...(clash ? { [clash]: "" } : {}), [k]: c } }));
+            }} />)}</div>
             <Button size="sm" variant="outline" className="mt-3" data-testid="shortcuts-reset" onClick={() => s.set({ shortcuts: DEFAULT_SHORTCUTS })}>{t("Reset to defaults")}</Button>
           </TabsContent>
           <TabsContent value="layouts"><LayoutPresets ws={ws} t={t} /></TabsContent>

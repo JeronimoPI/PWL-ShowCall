@@ -7,11 +7,14 @@ export const CategoryIcon = ({ name, ...p }) => {
   return <I {...p} />;
 };
 
+// Category colour as text/line ink: darkened in light theme so white/yellow categories stay readable on paper.
+export const ink = (color) => (document.documentElement.classList.contains("dark") ? color : `color-mix(in srgb, ${color} 55%, #000)`);
+
 export const CategoryBadge = ({ cat, label, className = "", testid }) => {
   if (!cat) return null;
   return (
     <span data-testid={testid} className={`inline-flex items-center gap-1 rounded-sm border px-1.5 py-0.5 font-mono text-[11px] font-semibold tracking-wide ${className}`}
-      style={{ color: cat.color, borderColor: `${cat.color}66`, background: `${cat.color}1f` }}>
+      style={{ color: ink(cat.color), borderColor: `${cat.color}88`, background: `${cat.color}1f` }}>
       <CategoryIcon name={cat.icon} className="h-3 w-3" />
       {label ?? cat.prefix}
     </span>

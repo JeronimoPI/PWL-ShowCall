@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { useWs } from "@/pages/Workspace";
 import { useSettings } from "@/lib/settings";
 import { IconBtn } from "./TopBar";
+import { ink } from "@/components/Brand";
 import { InlineView } from "./InlineView";
 import { OriginalView } from "./OriginalView";
 
@@ -70,7 +71,7 @@ function Toolbar() {
       {modulesOn && <LayersPopover />}
       <div className="flex-1" />
       {ws.moving && <span className="eyebrow animate-pulse !text-[hsl(var(--gold))]" data-testid="moving-hint">{t("Click a new spot to move the Mark (Esc to cancel)")}</span>}
-      {ws.tool === "mark" && !ws.moving && ac && <span className="text-xs text-muted-foreground" data-testid="mark-mode-hint">{t("Select text or click a spot to place")} <b style={{ color: ac.color }}>{ac.prefix}</b></span>}
+      {ws.tool === "mark" && !ws.moving && ac && <span className="truncate whitespace-nowrap text-xs text-muted-foreground" data-testid="mark-mode-hint">{t("Select text or click a spot to place")} <b style={{ color: ink(ac.color) }}>{ac.prefix}</b></span>}
     </div>
   );
 }

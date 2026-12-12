@@ -4,8 +4,18 @@ import { useWs } from "@/pages/Workspace";
 import { useSettings } from "@/lib/settings";
 import { AnnotationLayer } from "./AnnotationLayer";
 import { MarkPill, effectiveMode, useSize } from "./common";
+import { ink } from "@/components/Brand";
 
 const BASE_W = 760;
+
+const snapToWord = (a) => {
+  if (a.end !== a.start) return a;
+  const el = document.querySelector(`[data-block-id="${a.block_id}"]`);
+  const text = el?.getAttribute("data-text") || "";
+  let i = a.start;
+  while (i > 0 && /\S/.test(text[i - 1])) i -= 1;
+  return { ...a, start: i, end: i };
+};
 
 function offsetIn(root, node, off) {
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
@@ -70,7 +80,7 @@ function Block({ b, marks, q }) {
         <span data-text-root="1">
           {segs.map((s, i) => {
             const c = s.hl && ws.catMap[s.hl.category_id];
-            const st = c ? (s.hlMode === "inline" ? { textDecoration: `underline ${c.color}`, textUnderlineOffset: 4, textDecorationThickness: 2 } : { background: `${c.color}38`, boxShadow: `inset 0 -2px 0 ${c.color}` }) : undefined;
+            const st = c ? (s.hlMode === "inline" ? { textDecoration: `underline ${ink(c.color)}`, textUnderlineOffset: 4, textDecorationThickness: 2 } : { background: `${c.color}38`, boxShadow: `inset 0 -2px 0 ${ink(c.color)}` }) : undefined;
             return (
               <Fragment key={i}>
                 {s.pills.map((m) => <MarkPill key={m.id} m={m} />)}
@@ -122,7 +132,7 @@ export function InlineView() {
       const pos = document.caretRangeFromPoint ? document.caretRangeFromPoint(e.clientX, e.clientY) : null;
       const cp = pos ? [pos.startContainer, pos.startOffset] : (() => { const p = document.caretPositionFromPoint?.(e.clientX, e.clientY); return p ? [p.offsetNode, p.offset] : null; })();
       const anchor = cp && anchorFrom(cp[0], cp[1]);
-      if (anchor) ws.placeMark(anchor);
+      if (anchor) ws.placeMark(snapToWord(anchor));
     } else if (ws.tool === "select") ws.setSelected({ type: null, ids: [] });
   };
 
