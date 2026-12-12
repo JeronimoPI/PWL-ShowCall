@@ -6,7 +6,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { http } from "@/lib/api";
-import { markLabel, fmtDate } from "./util";
+import { markLabel, fmtDate, fmtDateTime } from "./util";
 import { DateField } from "./DateField";
 
 const PRI = { low: "text-muted-foreground", normal: "", high: "text-[hsl(var(--gold))]", critical: "text-destructive font-semibold" };
@@ -29,7 +29,7 @@ function Detail({ task, t, err, users, statuses, onChange }) {
         {task.visibility === "private" && <span className="flex items-center gap-1 text-xs text-muted-foreground" data-testid="task-private-badge"><Lock className="h-3 w-3" />{t("private")}</span>}
       </div>
       {task.body && <p className="whitespace-pre-wrap text-sm">{task.body}</p>}
-      <p className="text-xs text-muted-foreground">{task.author} · {new Date(task.created_at).toLocaleString()} · {t(task.target_type)}</p>
+      <p className="text-xs text-muted-foreground">{task.author} · {fmtDateTime(task.created_at)} · {t(task.target_type)}</p>
       {task.kind === "task" && (
         <div className="flex flex-wrap items-center gap-2">
           <Sel value={task.status} onChange={(v) => patch({ status: v })} items={statuses.map((s) => [s, t(`status.${s}`)])} testid="task-status-select" />
@@ -43,7 +43,7 @@ function Detail({ task, t, err, users, statuses, onChange }) {
       )}
       <div className="space-y-2 border-t pt-2" data-testid="task-thread">
         {(task.replies || []).map((r) => (
-          <div key={r.id} className="rounded bg-secondary/50 p-2 text-sm"><p className="text-[11px] text-muted-foreground">{r.author} · {new Date(r.at).toLocaleString()}{r.mentions?.length ? ` · @${r.mentions.map(name).join(", @")}` : ""}</p>{r.body}</div>
+          <div key={r.id} className="rounded bg-secondary/50 p-2 text-sm"><p className="text-[11px] text-muted-foreground">{r.author} · {fmtDateTime(r.at)}{r.mentions?.length ? ` · @${r.mentions.map(name).join(", @")}` : ""}</p>{r.body}</div>
         ))}
         <div className="flex gap-2">
           <Input className="h-8 text-xs" placeholder={t("Reply…")} value={reply} onChange={(e) => setReply(e.target.value)} data-testid="task-reply-input" />

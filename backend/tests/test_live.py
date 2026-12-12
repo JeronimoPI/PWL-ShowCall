@@ -151,6 +151,10 @@ def test_t07_recall_is_explicit_with_new_event(session, marks, mock, prod):
     assert r["results"][0]["invocation"] == 2 and r["results"][0]["state"] == "standby"
     evs = [e for e in S.get(f"{API}/sessions/{s['id']}/events").json() if e["action"] == "recall"]
     assert len(evs) == 1 and evs[0]["confirmed"] is True and evs[0]["invocation"] == 2
+    first = state(s["id"], mid)["first_called_ms"]
+    act(s["id"], "go", [mid])
+    x = state(s["id"], mid)
+    assert first is not None and x["first_called_ms"] == first and x["called_ms"] >= first  # deviation stays on the first call
 
 
 def test_t07_practice_separate_and_show_lock(session, marks, prod, cats):

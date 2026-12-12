@@ -14,7 +14,7 @@ export function Report({ v, t }) {
       <div className="flex flex-wrap items-center gap-3">
         <h2 className="text-base font-semibold">{r.session.name}</h2>
         {r.practice && <span className="rounded-sm bg-sky-500/20 px-2 py-0.5 font-mono text-[10px] uppercase text-sky-300" data-testid="report-practice">{t("Practice — not a show record")}</span>}
-        <span className="font-mono text-xs text-muted-foreground">{fmtClock(r.elapsed_ms)} · {r.events} {t("events")} · {r.recalls} {t("recalls")}</span>
+        <span className="font-mono text-xs text-muted-foreground">{fmtClock(r.elapsed_ms)} · {t("Events")}: {r.events} · {t("Recalls")}: {r.recalls}</span>
         <div className="ml-auto flex gap-1">
           <Button size="sm" variant="outline" className="h-8 text-xs" data-testid="report-csv-btn" onClick={() => downloadBlob(`/sessions/${v.id}/report`, { fmt: "csv" }, "report.csv").catch((e) => notifyError(e, t))}><Download className="mr-1 h-3.5 w-3.5" />CSV</Button>
           <Button size="sm" variant="outline" className="h-8 text-xs" data-testid="report-json-btn" onClick={() => {
@@ -23,7 +23,7 @@ export function Report({ v, t }) {
         </div>
       </div>
       <div className="flex flex-wrap gap-2" data-testid="report-counts">{Object.entries(r.counts).map(([k, n]) => <span key={k} className="flex items-center gap-1"><StateChip state={k} t={t} /> <b className="font-mono text-sm">{n}</b></span>)}</div>
-      {r.unknown_deliveries.length > 0 && <p className="text-xs text-fuchsia-300" data-testid="report-unknown">{r.unknown_deliveries.length} {t("deliveries unknown — verify externally")}</p>}
+      {r.unknown_deliveries.length > 0 && <p className="text-xs text-fuchsia-300" data-testid="report-unknown">{t("Unknown deliveries (verify externally)")}: {r.unknown_deliveries.length}</p>}
       <table className="w-full text-xs" data-testid="report-table">
         <thead className="text-left text-muted-foreground"><tr>{["#", "Mark", "Title", "State", "Planned", "GO", "Δ", "Confirmed by", "Outputs"].map((h) => <th key={h} className="border-b py-1 font-medium">{t(h)}</th>)}</tr></thead>
         <tbody>

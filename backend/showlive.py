@@ -149,7 +149,7 @@ async def start_session(pid: str, body: SessionIn):
          "excluded": len([m for m in marks if m["id"] in off])}
     _mono[sid] = time.monotonic()
     docs = [{"id": new_id(), "production_id": pid, "session_id": sid, "mark_id": m["id"], "order": i, "state": "pending", "invocation": 1,
-             "acks": [], "snapshot": m, "revision": m.get("revision", 1), "planned_ms": planned.get(m["id"]), "called_ms": None, "done_ms": None}
+             "acks": [], "snapshot": m, "revision": m.get("revision", 1), "planned_ms": planned.get(m["id"]), "called_ms": None, "first_called_ms": None, "done_ms": None}
             for i, m in enumerate(x for x in marks if x["id"] not in off)]
     if docs:
         await db.session_marks.insert_many([dict(d) for d in docs])
@@ -330,6 +330,8 @@ async def _apply(s, body: ActionIn):
             upd.update(invocation=x["invocation"] + 1, acks=[], called_ms=None, done_ms=None)
         if body.action == "go":
             upd["called_ms"] = elapsed_ms(s)
+            if x.get("first_called_ms") is None:
+                upd["first_called_ms"] = upd["called_ms"]
         if new in ("completed", "skipped", "failed"):
             upd["done_ms"] = elapsed_ms(s)
         upd["state"] = new
@@ -615,9 +617,10 @@ async def build_report(s):
     for x in v["marks"]:
         m = x["snapshot"]
         ds = [d for d in v["dispatches"] if d["mark_id"] == x["mark_id"]]
-        dev = None if x["planned_ms"] is None or x["called_ms"] is None else x["called_ms"] - x["planned_ms"]
+        first = x.get("first_called_ms", x["called_ms"])
+        dev = None if x["planned_ms"] is None or first is None else first - x["planned_ms"]
         rows.append({"order": x["order"] + 1, "mark": m.get("display"), "title": m.get("title", ""), "revision": x["revision"], "state": x["state"],
-                     "invocations": x["invocation"], "planned_ms": x["planned_ms"], "called_ms": x["called_ms"], "deviation_ms": dev,
+                     "invocations": x["invocation"], "planned_ms": x["planned_ms"], "first_called_ms": first, "called_ms": x["called_ms"], "deviation_ms": dev,
                      "done_ms": x["done_ms"], "acks": ", ".join(a["operator"] for a in x["acks"]),
                      "outputs": ", ".join(f"{d['device_name']}:{d['status']}" for d in ds)})
     counts = {}

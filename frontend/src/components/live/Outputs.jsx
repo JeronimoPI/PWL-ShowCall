@@ -18,7 +18,7 @@ const SAFE = ["MOT", "SFX"];
 
 function DeviceRow({ d, t, err, reload }) {
   const put = (over) => http.put(`/output-devices/${d.id}`, { ...d, ...over }).then(reload).catch(err);
-  const op = (o) => http.post(`/output-devices/${d.id}/${o}`, {}).then((r) => { toast.message(`${d.name}: ${JSON.stringify(r.data).slice(0, 160)}`); reload(); }).catch(err);
+  const op = (o) => http.post(`/output-devices/${d.id}/${o}`, {}).then((r) => { toast.message(`${d.name}: ${r.data.connected ? t("connected") : t("not connected")}${r.data.last_error ? ` · ${r.data.last_error}` : ""}`); reload(); }).catch(err);
   return (
     <li className="flex flex-wrap items-center gap-2 border-b py-2 text-xs" data-testid={`device-row-${d.id}`}>
       <span className="w-40 truncate font-semibold">{d.name}</span>

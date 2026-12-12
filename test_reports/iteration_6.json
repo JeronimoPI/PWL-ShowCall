@@ -1,0 +1,45 @@
+{
+  "summary": "Frontend-only E2E (Playwright, 1920x1080 desktop + 400x820 mobile) of the Dutch date picker and Phase 4 Live (F07/F08). Almost all requested flows pass: Dutch calendar (december 2026, ma..zo, Monday first, dd-MM-yyyy, Vandaag/clear/none, create + edit + reload persist, English calendar still dd-MM-yyyy); Live start panel and mode hints; caller state machine (GO disabled until STANDBY, standby -> GO gegeven -> uitgevoerd, skip, multi-select STANDBY, recall cancel/confirm -> standby #2); session log seq goes up; MOT/SFX safety notes; showtimer start/pause/reset separate from the session clock; manual timecode; operator ack/done and category filter; Outputs (mock device, planned protocols disabled, MOT/SFX targets disabled, simulate toast, add mapping); arm confirm; dispatch shows niet verzonden (not armed) / afgeleverd / onbekend after the timeout with the unknown-deliveries box and verify-done / mislukt when disconnected; no replay on reconnect (inbox unchanged, no new dispatch line); show lock ERR_0x1040 toast, ERR_0x1044 for a second rehearsal, practice still starts (Oefenmodus, Enkel simulatie, report-practice badge); Mark edit works after the show ends and the rejected edit was not replayed; report counts/table/CSV/JSON download; mobile pairing, 5-tab bottom nav, mobile-live-none, live cards via live events, ack from the tablet shows on the host. Found 1 HIGH bug (starting a practice while a rehearsal/show runs lands the user on the running rehearsal/show) and a few minor issues.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "dispatch detail (showlive.py / adapters.py)", "issue": "Dispatch detail text is English only, e.g. 'no confirmation before timeout — verify externally', and it shows in the Dutch UI (unknown-deliveries box, tooltip)."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Live.jsx loadBase (stale qs closure)", "issue": "loadBase is a useCallback on [pid, err] that reads `qs` from the first render. If /live was opened without ?s, every later loadBase call (after start(), and on every 'session' live event) sees no s and runs setQs({s: running.id}). Reproduced twice: while a rehearsal or show runs, Sessions -> Oefenmodus -> Sessie starten creates the practice session on the backend, but the UI opens the running REHEARSAL/SHOW instead (URL ?s=<rehearsal id>). The operator may think they are practising while pressing GO in the real session. The same cause can pull a user off the Sessions list back to the running session when any session event arrives. Fix: read the current sid through a ref, or move the auto-open into a useEffect on [d.sessions, sid] that runs only on the first load.", "selector": "[data-testid=session-start-btn] with session-mode-practice", "priority": "HIGH"},
+      {"component": "StartPanel script select", "issue": "useState sets script_id from scripts[0] only on the first render. On a cold load of /live the scripts are not loaded yet, so script_id='none' and session-script-select shows an empty value. The backend still picks the script, so this is cosmetic, but the user cannot see which script will be used. It shows correctly once the panel remounts (after Sessions). Fix: set script_id in a useEffect when scripts arrive.", "selector": "[data-testid=session-script-select]", "priority": "MEDIUM"},
+      {"component": "Inspector title during show lock", "issue": "After the ERR_0x1040 toast, inspector-title keeps the rejected text ('Finale full stage TEST_LOCK'), while the server and the mark list keep the old title. The field should revert to the server value.", "selector": "[data-testid=inspector-title]", "priority": "LOW"},
+      {"component": "SessionLog unknown-deliveries box", "issue": "After caller-verify-done-btn the Mark is 'uitgevoerd', but the 'Aflevering onbekend — extern verifiëren' box stays, because it filters on dispatch.status==='unknown' and ignores whether the Mark was verified.", "selector": "[data-testid=unknown-deliveries]", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Live StartPanel session list / Task detail meta", "issues": ["Dates use toLocaleString() and show in en-US format ('12/12/2026, 11:36:59 PM') in the Dutch UI. Use dd-MM-yyyy HH:mm to match the new date picker."]},
+      {"screen": "Outputs device Connect/Disconnect", "issues": ["The toast shows raw JSON ({\"connected\":true,\"last_error\":null,...}). Show a readable message such as 'TEST_mock: verbonden'."]},
+      {"screen": "Report", "issues": ["Header says '31 events' (English) and '1 afleveringen onbekend' (plural with 1) in the Dutch UI."]}
+    ]
+  },
+  "test_report_links": [],
+  "action_items": [
+    "HIGH: Fix the stale `qs` closure in Live.jsx loadBase. Starting a practice (or opening the Sessions list) while a rehearsal/show runs must not switch to the running session.",
+    "Sync StartPanel script_id when scripts load (the select is blank on cold load).",
+    "Revert the inspector field value when an update is rejected (ERR_0x1040).",
+    "Hide or mark verified dispatches in the unknown-deliveries box after verify.",
+    "Localise the dispatch detail strings and the report 'events' label, and use Dutch date formatting in the session list and task meta.",
+    "Show a readable toast for device connect/disconnect instead of raw JSON."
+  ],
+  "critical_code_review_comments": [
+    "Live.jsx: loadBase deps [pid, err] with eslint-disable hides the stale `qs` read (root cause of the HIGH bug).",
+    "StartPanel.jsx: useState initial value comes from an async prop (scripts) and is never updated.",
+    "CueList deviation (Δ) uses the GO time of the latest invocation against the plan. After a recall the Δ shows e.g. +52s, which can mislead in reports. Consider using the first invocation or labelling the invocation.",
+    "Test sessions cannot be deleted. Ended TEST_ sessions stay in the session list, which is expected for an audit trail."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "not tested (frontend only)", "frontend": "~93% (requested flows pass; 1 HIGH + 1 MEDIUM bug)"},
+  "seed_data_creation": "Created and cleaned up: mock device TEST_mock + 1 mapping (deleted); user TEST_tablet_lx + membership + 2 pairings (membership removed, user soft-deleted); task 'TEST_deadline task' (archived, there is no delete endpoint). Sessions TEST_rehearsal, TEST_show, TEST_practice, TEST_practice2, TEST_mobile_reh were all ENDED (they cannot be deleted and stay in the session list). LX 004's title was briefly changed and then restored to 'Finale full stage'. No session is running on the sample production.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Sample production c157581b-f1d4-46de-b8e6-e40999a80719. Mark ids: LX001 1be641cd..., SND001 9e95991a..., MOT001 f11c563f..., CUR001 4d777ca5..., LX002 7fceb471.... To reproduce the HIGH bug: open /p/<pid>/live without ?s while a rehearsal is running (it auto-opens), click live-new-session-btn, pick session-mode-practice, click session-start-btn, and the UI shows the rehearsal. Opening /live?s=<practice id> directly works. Mobile: after pair-submit the app goes straight into the production (mobile-mode-live), not to the production list.",
+  "rca of the issue": "Live.jsx line 30-40: `loadBase = useCallback(async () => {...; if (!qs.get('s')) setQs({s: run.id})}, [pid, err])`. `qs` is captured from the first render. When the page first mounted without ?s, every later call (start() -> loadBase(), the useLiveEvents 'session' handler) still sees no s and redirects to the first running non-practice session, overriding the s just set for the new practice session. Mitigation: keep sid in a ref (sidRef.current = sid) and check it, or run the auto-open once in a separate effect."
+}

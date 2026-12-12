@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { ChevronLeft, ListPlus } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -27,17 +27,20 @@ export default function Live() {
   const [selected, setSelected] = useState([]);
   const [autoscroll, setAutoscroll] = useState(true);
   const sid = qs.get("s");
+  const autoOpened = useRef(false);
   const loadBase = useCallback(async () => {
     try {
       const [prod, cats, marks, variants, scripts, sessions] = await Promise.all([`/productions/${pid}`, `/productions/${pid}/categories`, `/productions/${pid}/marks`,
         `/productions/${pid}/variants`, `/productions/${pid}/scripts`, `/productions/${pid}/sessions`].map((u) => http.get(u).then((r) => r.data)));
       setD({ prod, cats, marks, variants, scripts, sessions });
-      if (!qs.get("s")) {
+      // Open the running rehearsal/show only once, on the first load of a URL without ?s — never while the user picks or starts another session.
+      if (!autoOpened.current) {
+        autoOpened.current = true;
         const run = sessions.find((s) => s.state === "running" && s.mode !== "practice");
-        if (run) setQs({ s: run.id }, { replace: true });
+        if (run && !new URLSearchParams(window.location.search).get("s")) setQs({ s: run.id }, { replace: true });
       }
     } catch (e) { err(e); }
-  }, [pid, err]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [pid, err, setQs]);
   const loadView = useCallback(() => (sid ? http.get(`/sessions/${sid}`).then((r) => setV(r.data)).catch(err) : setV(null)), [sid, err]);
   useEffect(() => { loadBase(); }, [loadBase]);
   useEffect(() => { loadView(); setSelected([]); }, [loadView]);

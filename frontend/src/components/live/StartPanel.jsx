@@ -1,14 +1,15 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { PlayCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { localDate } from "@/components/plan/util";
+import { localDate, fmtDateTime } from "@/components/plan/util";
 
 const MODE_HINT = { rehearsal: "mode.rehearsal.hint", show: "mode.show.hint", practice: "mode.practice.hint" };
 
 export function StartPanel({ sessions, variants, scripts, onStart, onOpen, t }) {
   const [f, setF] = useState({ name: `${localDate()} ${t("rehearsal")}`, mode: "rehearsal", variant_id: "none", script_id: scripts[0]?.id || "none" });
+  useEffect(() => { if (scripts.length) setF((x) => (scripts.some((s) => s.id === x.script_id) ? x : { ...x, script_id: scripts[0].id })); }, [scripts]);
   return (
     <div className="grid gap-10 p-6 lg:grid-cols-[minmax(0,420px)_1fr]" data-testid="live-start-panel">
       <section className="space-y-3">
@@ -44,7 +45,7 @@ export function StartPanel({ sessions, variants, scripts, onStart, onOpen, t }) 
               <button className="flex w-full items-center gap-3 py-2 text-left text-sm hover:bg-accent/30" data-testid={`session-open-${s.id}`} onClick={() => onOpen(s.id)}>
                 <span className="w-24 font-mono text-[10px] uppercase tracking-widest text-muted-foreground">{t(`mode.${s.mode}`)}</span>
                 <span className="flex-1 truncate">{s.name}</span>
-                <span className={`font-mono text-[10px] uppercase ${s.state === "running" ? "text-primary" : "text-muted-foreground"}`}>{s.state === "running" ? t("running") : new Date(s.started_at).toLocaleString()}</span>
+                <span className={`font-mono text-[10px] uppercase ${s.state === "running" ? "text-primary" : "text-muted-foreground"}`}>{s.state === "running" ? t("running") : fmtDateTime(s.started_at)}</span>
               </button>
             </li>
           ))}

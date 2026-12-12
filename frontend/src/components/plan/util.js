@@ -17,4 +17,6 @@ export const localDate = () => { const d = new Date(); return `${d.getFullYear()
 
 export const markLabel = (m) => `${m.display}${m.title ? ` · ${m.title}` : ""}`;
 
+export const fmtDateTime = (iso) => { if (!iso) return ""; const d = new Date(iso); const p = (n) => String(n).padStart(2, "0"); return `${p(d.getDate())}-${p(d.getMonth() + 1)}-${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`; };
+
 export const fmtDate = (iso) => (iso ? String(iso).slice(0, 10).split("-").reverse().join("-") : "");

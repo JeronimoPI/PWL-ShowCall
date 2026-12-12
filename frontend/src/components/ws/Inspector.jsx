@@ -62,7 +62,7 @@ function TextCommit({ value, onCommit, multiline, testid, className }) {
   const [v, setV] = useState(value ?? "");
   useEffect(() => setV(value ?? ""), [value]);
   const C = multiline ? Textarea : Input;
-  return <C data-testid={testid} value={v} className={className} onChange={(e) => setV(e.target.value)} onBlur={() => v !== (value ?? "") && onCommit(v)} onKeyDown={(e) => !multiline && e.key === "Enter" && e.currentTarget.blur()} />;
+  return <C data-testid={testid} value={v} className={className} onChange={(e) => setV(e.target.value)} onBlur={() => v !== (value ?? "") && Promise.resolve(onCommit(v)).then((r) => r == null && setV(value ?? ""))} onKeyDown={(e) => !multiline && e.key === "Enter" && e.currentTarget.blur()} />;
 }
 
 function MarkInspector({ m }) {

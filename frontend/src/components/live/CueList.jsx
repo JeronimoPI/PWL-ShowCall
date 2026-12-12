@@ -7,7 +7,8 @@ const OUT = { delivered: "text-emerald-400", sent: "text-emerald-300", simulated
 
 function Row({ x, cat, sel, follow, toggle, disp, t, rowRef }) {
   const m = x.snapshot;
-  const dev = x.planned_ms != null && x.called_ms != null ? x.called_ms - x.planned_ms : null;
+  const first = x.first_called_ms ?? x.called_ms;
+  const dev = x.planned_ms != null && first != null ? first - x.planned_ms : null;
   return (
     <li ref={rowRef} data-testid={`live-row-${x.mark_id}`} onClick={() => toggle(x.mark_id)}
       className={`grid cursor-pointer grid-cols-[24px_92px_1fr_auto] items-center gap-3 border-b px-3 py-2 transition-colors hover:bg-accent/30 ${sel ? "bg-primary/10" : ""} ${follow ? "border-l-2 border-l-primary" : "border-l-2 border-l-transparent"}`}>
@@ -21,7 +22,7 @@ function Row({ x, cat, sel, follow, toggle, disp, t, rowRef }) {
           {dev != null && <span className={Math.abs(dev) > 10000 ? "text-[hsl(var(--gold))]" : ""} data-testid={`live-deviation-${x.mark_id}`}>Δ {dev >= 0 ? "+" : ""}{Math.round(dev / 1000)}s</span>}
           {["MOT", "SFX"].includes(cat?.prefix) && <span className="text-[hsl(var(--gold))]" data-testid={`live-safety-${x.mark_id}`}>{t("safety: verbal call only, no output")}</span>}
           {x.acks.map((a) => <span key={a.operator + a.at} className="text-sky-300">✓ {a.operator}</span>)}
-          {disp.map((d) => <span key={d.id} className={OUT[d.status]} title={d.detail || ""} data-testid={`live-dispatch-${d.id}`}>→ {d.device_name}: {t(`out.${d.status}`)}</span>)}
+          {disp.map((d) => <span key={d.id} className={OUT[d.status]} title={t(d.detail || "")} data-testid={`live-dispatch-${d.id}`}>→ {d.device_name}: {t(`out.${d.status}`)}</span>)}
         </p>
       </div>
       <StateChip state={x.state} t={t} testid={`live-state-${x.mark_id}`} />
