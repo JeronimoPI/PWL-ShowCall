@@ -86,3 +86,4 @@ android-sdk/
 desktop/node_modules/electron/dist/electron
 frontend/node_modules/.cache/default-development/0.pack
 desktop/dist/linux-arm64-unpacked/pwl-show-script-manager
+frontend/node_modules/.cache/default-development/7.pack

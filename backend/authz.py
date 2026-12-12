@@ -22,6 +22,12 @@ DEVICE_ROUTES = {
     "list_roles", "create_role", "patch_role", "delete_role", "list_members", "put_member", "delete_member", "list_devices",
     "revoke_device", "create_pairing", "list_users", "create_user", "list_versions", "upload_version", "get_review", "decide_review",
     "version_diff", "activate_version", "show_lock", "review_queue",
+    # gate 3
+    "list_sections", "create_section", "patch_section", "delete_section", "list_timings", "put_timing", "measure_timing", "list_runs", "create_run",
+    "running_order", "list_tasks", "create_task", "patch_task", "reply_task", "approve_task", "task_dashboard", "list_checklists", "create_checklist",
+    "put_checklist", "list_checklist_runs", "start_checklist_run", "check_item", "list_groups", "create_group", "put_group", "duplicate_group",
+    "delete_group", "confirm_group", "group_state", "list_dependencies", "create_dependency", "delete_dependency", "override_dependency",
+    "list_variants", "create_variant", "put_variant", "graph", "plan_export", "list_plan_templates",
 }
 
 

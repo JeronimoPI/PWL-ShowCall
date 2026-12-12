@@ -1,0 +1,16 @@
+export const fmtMs = (ms) => {
+  if (ms == null) return "—";
+  const s = Math.round(ms / 1000);
+  const h = Math.floor(s / 3600);
+  const mm = String(Math.floor((s % 3600) / 60)).padStart(2, "0");
+  const ss = String(s % 60).padStart(2, "0");
+  return h ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
+};
+
+export const parseMs = (v) => {
+  const p = String(v || "").trim().split(":").map(Number);
+  if (p.some(Number.isNaN)) return null;
+  return p.reduce((a, x) => a * 60 + x, 0) * 1000;
+};
+
+export const markLabel = (m) => `${m.display}${m.title ? ` · ${m.title}` : ""}`;

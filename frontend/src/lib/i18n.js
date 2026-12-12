@@ -1,4 +1,4 @@
-import { EN_COLLAB, NL_COLLAB } from "@/lib/i18n_collab";
+import { EN_COLLAB, NL_COLLAB, EN_PLAN, NL_PLAN } from "@/lib/i18n_collab";
 
 // Translation keys are the English source strings; namespaced keys (a.b) carry their English value in EN.
 const NS_EN = {
@@ -105,5 +105,5 @@ const NL = {
 };
 
 // FR/DE: prepared via the same keys, completed in gate 5. Missing keys fall back to English.
-export const DICTS = { en: { ...NS_EN, ...EN_COLLAB }, nl: { ...NL, ...NL_COLLAB }, fr: {}, de: {} };
+export const DICTS = { en: { ...NS_EN, ...EN_COLLAB, ...EN_PLAN }, nl: { ...NL, ...NL_COLLAB, ...NL_PLAN }, fr: {}, de: {} };
 export const LANGS = [["nl", "Nederlands", true], ["en", "English", true], ["fr", "Français", false], ["de", "Deutsch", false]];

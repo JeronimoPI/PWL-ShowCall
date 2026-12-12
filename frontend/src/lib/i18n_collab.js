@@ -54,3 +54,43 @@ export const NL_COLLAB = {
   "Secure context (needed for offline app)": "Beveiligde context (nodig voor offline app)", "Service worker / offline shell": "Service worker / offline schil", "Offline storage (IndexedDB)": "Offline opslag (IndexedDB)",
   "Vibration": "Trillen", "Battery level": "Batterijniveau", "Keep screen awake": "Scherm wakker houden", "Background notifications (never guaranteed)": "Achtergrondmeldingen (nooit gegarandeerd)",
 };
+
+// Gate 3 (production planning).
+export const EN_PLAN = {
+  "kind.act": "act", "kind.scene": "scene", "kind.number": "number", "kind.part": "part",
+  "status.open": "open", "status.in_progress": "in progress", "status.review": "review", "status.done": "done",
+  "priority.low": "low", "priority.normal": "normal", "priority.high": "high", "priority.critical": "critical",
+  "phase.pre_show": "pre-show", "phase.post_show": "post-show", "phase.custom": "custom",
+  "dep.finish_start": "after end", "dep.start_start": "with start", "dep.confirm": "after confirmation", "dep.safety": "safety (never overridable)",
+};
+export const NL_PLAN = {
+  "kind.act": "akte", "kind.scene": "scène", "kind.number": "nummer", "kind.part": "onderdeel",
+  "status.open": "open", "status.in_progress": "bezig", "status.review": "review", "status.done": "klaar",
+  "priority.low": "laag", "priority.normal": "normaal", "priority.high": "hoog", "priority.critical": "kritiek",
+  "phase.pre_show": "pre-show", "phase.post_show": "post-show", "phase.custom": "eigen",
+  "dep.finish_start": "na einde", "dep.start_start": "met start", "dep.confirm": "na bevestiging", "dep.safety": "veiligheid (nooit te overrulen)",
+  "Production planning": "Productieplanning", "Planning": "Planning", "Running order": "Running order", "Timeline": "Tijdlijn", "Notes & tasks": "Notities & taken",
+  "Checklists": "Checklists", "Groups & dependencies": "Groepen & afhankelijkheden", "Tasks": "Taken", "Dependencies": "Afhankelijkheden",
+  "Act, scene or number": "Akte, scène of nummer", "Top level": "Hoogste niveau", "Record run durations": "Doorloopduur registreren", "Save as template": "Opslaan als template",
+  "Template name": "Templatenaam", "Template saved": "Template opgeslagen", "Apply template…": "Template toepassen…", "Run name (e.g. Generale)": "Naam doorloop (bv. Generale)",
+  "Save run": "Doorloop bewaren", "Run saved": "Doorloop bewaard", "Start": "Start", "Planned": "Gepland", "Average": "Gemiddeld", "Total planned": "Totaal gepland",
+  "Move up": "Omhoog", "Move down": "Omlaag", "No acts or scenes yet. Add the running order above or apply a template.": "Nog geen aktes of scènes. Voeg de running order hierboven toe of pas een template toe.",
+  "Put a Mark on the timeline…": "Mark op de tijdlijn zetten…", "Drag a chip to retime it. The text anchor and external cue number never change.": "Sleep een chip om de timing te wijzigen. Tekstanker en extern cuenummer veranderen nooit.",
+  "Section": "Onderdeel", "Measured (last / avg)": "Gemeten (laatste / gem.)", "absolute": "absoluut", "start": "start", "planned": "gepland", "measured": "gemeten",
+  "private": "privé", "Unassigned": "Niet toegewezen", "Approved by": "Goedgekeurd door", "Approve": "Goedkeuren", "Restore": "Terugzetten", "Archive": "Archief",
+  "Reply…": "Antwoorden…", "Overdue": "Te laat", "My inbox": "Mijn inbox", "Task": "Taak", "Note": "Notitie", "Scene": "Scène", "Choose…": "Kies…", "Details": "Details",
+  "Needs approval": "Goedkeuring nodig", "Private (only you)": "Privé (alleen jij)", "All": "Alle", "Assigned to me / mentions": "Aan mij / vermeldingen",
+  "Nothing here yet.": "Nog niets hier.", "Select a note or task to see the thread.": "Kies een notitie of taak om de draad te zien.", "task": "taak", "note": "notitie", "project": "project", "mark": "Mark", "section": "scène", "text": "tekst",
+  "complete": "compleet", "optional": "optioneel", "New checklist": "Nieuwe checklist", "Checklist name": "Naam checklist", "One item per line; start with ? for optional": "Eén item per regel; begin met ? voor optioneel",
+  "Save template": "Template bewaren", "Each session gets its own run with a copy of the items. Editing the template never changes past sessions.": "Elke sessie krijgt een eigen doorloop met een kopie van de items. De template wijzigen verandert nooit vorige sessies.",
+  "Start run": "Doorloop starten", "No runs yet. Start one for this session.": "Nog geen doorlopen. Start er een voor deze sessie.", "show": "voorstelling",
+  "parallel": "parallel", "sequential": "opeenvolgend", "active": "actief", "Duplicate": "Dupliceren", "Confirm": "Bevestigen", "All members confirmed for this session": "Alle leden bevestigd voor deze sessie",
+  "member(s) still need their own confirmation": "lid/leden wachten nog op een eigen bevestiging", "Add Mark…": "Mark toevoegen…", "Group name": "Groepsnaam", "Group": "Groep",
+  "Session for confirmations": "Sessie voor bevestigingen", "From…": "Van…", "To…": "Naar…", "Reason for the communication override": "Reden voor de communicatieve override", "Override": "Override",
+  "Overrides only skip a communicative wait. Safety dependencies and motion/SFX Marks can never be overridden; safety stays in the certified external system.": "Een override slaat enkel een communicatieve wachttijd over. Veiligheidsafhankelijkheden en motion/SFX-Marks kunnen nooit overruled worden; veiligheid blijft in het gecertificeerde externe systeem.",
+  "Variants": "Varianten", "All Marks (no variant)": "Alle Marks (geen variant)", "New variant": "Nieuwe variant", "Graph": "Grafiek", "cycle detected": "cyclus gevonden", "off": "uit",
+  "Add dependencies or groups to see the graph.": "Voeg afhankelijkheden of groepen toe om de grafiek te zien.", "No groups yet.": "Nog geen groepen.",
+  "Offline: showing the last known state. Ticking items needs the host.": "Offline: laatst gekende toestand. Afvinken vraagt verbinding met de host.", "No checklists in this production.": "Geen checklists in deze productie.",
+  "Host not reachable": "Host niet bereikbaar", "Cycle detected": "Cyclus gevonden", "Safety logic cannot be overridden": "Veiligheidslogica kan niet overruled worden",
+  "Approval required": "Goedkeuring vereist", "Individual confirmation required": "Individuele bevestiging vereist",
+};

@@ -27,6 +27,8 @@ from core import OPERATION
 from authz import resolve_principal, guard, guard_member, readable_categories, is_owner, current, membership
 import collab
 import versions
+import production
+from core import PLAN_COLLS
 
 INDEXES = {
     "productions": [IndexModel([("id", ASCENDING)], unique=True), IndexModel([("updated_at", DESCENDING)])],
@@ -230,8 +232,38 @@ async def clone_production(snap: dict, name: str, mode: str, files: dict = None,
         for a in snap.get("annotations", []):
             await db.annotations.insert_one({**a, "id": nid(a["id"]), "production_id": pid, "script_id": nid(a["script_id"]),
                                              "category_id": nid(a.get("category_id")), "mark_id": nid(a.get("mark_id"))})
+    for coll in PLAN_COLLS:
+        if mode != "full" and coll not in production.STRUCTURE_COLLS:
+            continue
+        for d in snap.get(coll, []):
+            await db[coll].insert_one(remap_plan(d, nid, pid, mode))
     await audit(pid, "create", "production", pid, f"from {snap['production'].get('name')} ({mode})")
     return pid
+
+
+def remap_plan(d, nid, pid, mode):
+    """Copy a planning document into a cloned production with every reference re-pointed to the new ids."""
+    d = {**d, "id": nid(d["id"]), "production_id": pid}
+    for k in ("parent_id", "section_id", "mark_id", "from_mark_id", "to_mark_id", "category_id", "checklist_id", "master_mark_id", "target_id"):
+        if d.get(k):
+            d[k] = nid(d[k])
+    if mode != "full":
+        d.update(script_id=None, block_id=None) if "block_id" in d else None
+        if "items" in d:
+            d["items"] = [{**i, "category_id": nid(i.get("category_id"))} for i in d["items"]]
+        return d
+    if d.get("script_id"):
+        d["script_id"] = nid(d["script_id"])
+    if "members" in d:
+        d["members"] = [{**m, "mark_id": nid(m["mark_id"])} for m in d["members"]]
+        d["confirmations"] = {}
+    if "marks" in d and isinstance(d["marks"], dict):
+        d["marks"] = {nid(k): v for k, v in d["marks"].items()}
+    if "section_ms" in d:
+        d["section_ms"] = {nid(k): v for k, v in d["section_ms"].items()}
+    if "items" in d:
+        d["items"] = [{**i, "category_id": nid(i.get("category_id"))} for i in d["items"]]
+    return d
 
 
 # ---------- meta ----------
@@ -301,7 +333,7 @@ async def patch_production(pid: str, body: ProductionPatch):
 @api.delete("/productions/{pid}")
 async def delete_production(pid: str):
     await get_or_404("productions", pid)
-    for coll in ("categories", "scripts", "marks", "annotations", "imports", "restore_points", "audit"):
+    for coll in ("categories", "scripts", "marks", "annotations", "imports", "restore_points", "audit") + PLAN_COLLS:
         await db[coll].delete_many({"production_id": pid})
     await db.productions.delete_one({"id": pid})
     return {"ok": True}
@@ -347,8 +379,10 @@ async def restore_rp(rid: str):
     pid = rp["production_id"]
     await create_restore_point(pid, "Automatisch: vóór herstel")
     data = rp["data"]
-    for coll in ("categories", "scripts", "marks", "annotations"):
-        await db[coll].delete_many({"production_id": pid})
+    for coll in ("categories", "scripts", "marks", "annotations") + PLAN_COLLS:
+        if coll in PLAN_COLLS and coll not in data:
+            continue  # restore point made before gate 3: leave planning data untouched
+        await db[coll].delete_many({"production_id": pid, **({"visibility": {"$ne": "private"}} if coll == "tasks" else {})})
         if data.get(coll):
             await db[coll].insert_many([dict(d) for d in data[coll]])
     prod = {k: v for k, v in data["production"].items()}
@@ -1131,6 +1165,7 @@ async def restore_backup(bid: str):
 app.include_router(api)
 app.include_router(collab.router)
 app.include_router(versions.router)
+app.include_router(production.router)
 
 if os.environ.get("UI_DIR"):
     # LAN host also serves the UI/PWA so tablets load it from the host itself (no internet). Same-origin API via meta tag.
@@ -1162,6 +1197,7 @@ async def ensure_indexes():
 async def startup():
     await ensure_indexes()
     await seed_sample()
+    await production.seed_plan()
     # Migration (gate 2): every Mark carries a revision so optimistic checks never get skipped (T03).
     async for m in db.marks.find({}, {"_id": 0, "id": 1, "revision": 1}):
         if not m.get("revision"):

@@ -46,6 +46,10 @@ ERRORS = {
     "ERR_0x1024": (422, "Command not allowed in the offline queue"),
     "ERR_0x1025": (423, "Script version is locked or not editable"),
     "ERR_0x1026": (422, "Unsafe network binding"),
+    "ERR_0x1030": (409, "Cycle detected"),
+    "ERR_0x1031": (422, "Safety logic cannot be overridden"),
+    "ERR_0x1032": (409, "Approval required"),
+    "ERR_0x1033": (422, "Individual confirmation required"),
 }
 SCHEMA_VERSION = 1
 MAX_PACKAGE_BYTES = 2 * 1024 ** 3
@@ -217,9 +221,14 @@ async def production_counts(pid):
 async def snapshot(pid) -> dict:
     prod = await get_or_404("productions", pid)
     out = {"production": prod}
-    for coll in ("categories", "scripts", "marks", "annotations"):
-        out[coll] = await db[coll].find({"production_id": pid}, {"_id": 0}).to_list(100000)
+    for coll in ("categories", "scripts", "marks", "annotations") + PLAN_COLLS:
+        q = {"production_id": pid, **({"visibility": {"$ne": "private"}} if coll == "tasks" else {})}
+        out[coll] = await db[coll].find(q, {"_id": 0}).to_list(100000)
     return out
+
+
+# Gate 3 production-planning collections (F12/F13/F18). Private notes never leave the host in snapshots/packages.
+PLAN_COLLS = ("sections", "timings", "runs", "tasks", "checklists", "checklist_runs", "groups", "dependencies", "variants")
 
 
 async def create_restore_point(pid, label, auto=True):

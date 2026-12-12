@@ -10,6 +10,7 @@ import { MobileCues } from "./MobileCues";
 import { MarkSheet } from "./MarkSheet";
 import { ConflictSheet } from "./ConflictSheet";
 import { DevicePanel } from "./DevicePanel";
+import { MobileChecklist } from "./MobileChecklist";
 
 const MODES = [["script", FileText, "Script"], ["cues", ListOrdered, "Cues"], ["checklist", ListChecks, "Checklist"], ["device", Smartphone, "Device"]];
 
@@ -43,12 +44,7 @@ export default function MobileProduction() {
         {snap && conflicts.length > 0 && <ConflictSheet ops={conflicts} snap={snap} onResolve={sync.resolve} t={t} />}
         {snap && mode === "script" && <MobileScript snap={snap} catMap={catMap} onOpen={setOpen} />}
         {snap && mode === "cues" && <MobileCues snap={snap} catMap={catMap} onOpen={setOpen} t={t} />}
-        {snap && mode === "checklist" && (
-          <div className="p-6" data-testid="mobile-checklist-placeholder">
-            <p className="eyebrow">F13 · {t("planned for gate 3")}</p>
-            <p className="mt-2 text-sm text-muted-foreground">{t("Checklists (pre/post-show, per session) arrive with the task module in gate 3. This tab is reserved so device profiles stay stable.")}</p>
-          </div>
-        )}
+        {snap && mode === "checklist" && <MobileChecklist pid={pid} t={t} online={sync.conn === "live"} />}
         {mode === "device" && <DevicePanel sync={sync} t={t} />}
       </main>
       <nav className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-4 border-t bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl" data-testid="mobile-mode-nav">

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Undo2, Redo2, ZoomIn, ZoomOut, Maximize, ExternalLink, Upload, Download, Tags, SlidersHorizontal, Settings2, PanelLeft, PanelRight, PanelBottom, ChevronLeft, AArrowUp, AArrowDown, ArrowLeftRight, Users, GitBranch, Lock } from "lucide-react";
+import { Undo2, Redo2, ZoomIn, ZoomOut, Maximize, ExternalLink, Upload, Download, Tags, SlidersHorizontal, Settings2, PanelLeft, PanelRight, PanelBottom, ChevronLeft, AArrowUp, AArrowDown, ArrowLeftRight, Users, GitBranch, Lock, CalendarClock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -71,6 +71,7 @@ export function TopBar() {
         <span className="ml-1 font-mono text-[10px] text-muted-foreground" data-testid="script-version-label">v{ws.script?.version || 1}</span>
         {reviewCount > 0 && <span data-testid="review-badge" className="ml-1.5 rounded bg-[hsl(var(--gold))] px-1 font-mono text-[10px] text-black">{reviewCount}</span>}
       </Button>
+      <Button asChild variant="ghost" size="sm" className="h-8 text-xs" data-testid="plan-btn"><Link to={`/p/${ws.pid}/plan`}><CalendarClock className="mr-1.5 h-4 w-4" />{t("Planning")}</Link></Button>
       <Button variant="ghost" size="sm" className="h-8 text-xs" data-testid="collab-btn" onClick={() => setDlg("collab")}><Users className="mr-1.5 h-4 w-4" />{t("Team")}</Button>
       <IconBtn tip={t("Production settings")} testid="production-dialog-btn" onClick={() => setDlg("production")}><SlidersHorizontal className="h-4 w-4" /></IconBtn>
       <IconBtn tip={t("Settings")} testid="settings-btn" onClick={() => setDlg("settings")}><Settings2 className="h-4 w-4" /></IconBtn>
