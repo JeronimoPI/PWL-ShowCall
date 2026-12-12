@@ -1,0 +1,48 @@
+{
+  "summary": "Frontend-only test of gate 3 'Production' (F12/F13/F18) on the planning page /p/<pid>/plan. All destructive flows ran on a TEST_ full copy of 'De Lichtjesparade' (TEST_Plan_It5) plus an empty TEST_ production for applying the template. Both were deleted afterwards; the sample was not changed (checked through the API). Core flows work: running order add/indent/inline edit/total/up-down/delete leaf/runs with delta and average/template save+apply; timeline drag retimes and the Mark anchor and number stay unchanged in the workspace (T12); add Mark to timeline; tasks with overdue counter, approval gate ERR_0x1032, approve->done, reply with mention, archive view, private note with lock badge; private note hidden from paired viewer+admin devices and absent from the Tasks CSV (T13); checklist runs per session, completion badge, duplicate session refused, template edit leaves the existing run unchanged, new checklist with optional item; group confirmations one member at a time (T18), cycle refused with ERR_0x1030 and no new row, safety and MOT overrides refused with ERR_0x1031, confirm LX->SND override counted; variant switch-off dims the graph node (data-enabled=false, opacity 0.35); group create/duplicate/delete; mobile checklist mode start+tick. Regression: workspace, Team (collab) and Versions dialogs, and the mobile cue list (11 cues) all work. Found 1 medium logic bug (positional checklist item ids), 1 medium T18 wording bug (empty group shows 'all confirmed'), and several minor UI/i18n issues.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/groups/{gid}/status", "issue": "A group with 0 members returns confirmed:true, so the UI says 'Alle leden bevestigd voor deze sessie' for an empty group (seen on 'TEST_Groep X (kopie)'). This is vacuous truth; it should be false or a separate 'no members' state."},
+      {"endpoint": "core.py error titles", "issue": "Error codes are reused with titles that do not fit: deleting a section that has children shows 'ERR_0x1009 · Categorie bevat nog Marks', and starting a checklist run twice for the same session shows 'ERR_0x1002 · Dubbel cuenummer in categorie'. Users see the wrong Dutch title. Add specific codes or a context-specific title."},
+      {"endpoint": "POST /api/checklist-runs/{rid}/items/{iid}", "issue": "Once all required items are ticked the run is completed and locked (ERR_0x1025, the checkboxes are disabled), so optional items can no longer be ticked. In 'TEST_Na de show' the optional item \"Foto's maken\" could not be ticked after the required one."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Checklists.jsx item ids", "issue": "When a template is saved, item ids are reused by line position (id: cur?.items[i]?.id). After replacing line 2 'Rookdetectie in overleg met zaal' with 'TEST_Nieuw item', the new text kept the old id a8cd9b8c-.... Reordering or removing lines gives old ids to different items, which breaks any history or report keyed by item id. Match ids by text, or keep ids through stable editor rows.", "selector": "[data-testid=checklist-items-input]", "priority": "MEDIUM"},
+      {"component": "Timeline track label", "issue": "The category prefix label (absolute, z-10, left-0) covers chips that start at 00:00. Pressing on the left ~20px of the chip hits the SPAN label, so the drag does not start (reproduced: elementFromPoint returned the 'LX' span). The label text also overlaps the chip text ('LX'/'LX 001', 'SFX'/'SFX 001'). Give the tracks a left gutter or offset the chips.", "selector": "[data-testid^=timeline-track-] > span", "priority": "MEDIUM"},
+      {"component": "Tasks assignee/mention selects", "issue": "task-new-assignee, task-assignee-select and task-mention-select list every global user (54+, including about 9 identical 'SM' entries and old test users), not just the members of this production. Filter to production members.", "selector": "[data-testid=task-new-assignee],[data-testid=task-mention-select]", "priority": "MEDIUM"},
+      {"component": "RunningOrder template apply select", "issue": "The Select has no controlled value. After one apply the selected template stays shown and choosing the same template again does not fire onValueChange. There is also no UI to delete plan templates.", "selector": "[data-testid=plan-template-apply-select]", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Notes & tasks", "issues": ["Due date uses the browser's native date input (task-new-due, task-due-input) showing mm/dd/yyyy in the Dutch UI; use the shadcn Calendar/Popover with nl locale", "Timestamps use toLocaleString() with the browser locale (e.g. '12/12/2026, 10:53:06 PM') instead of nl-NL; the same happens in checklist run items and the mobile header", "Author / 'Goedgekeurd door' / group confirmer shows the raw id 'local' instead of a readable owner name"]},
+      {"screen": "Checklists / Groups / Mobile checklist", "issues": ["The default session key uses new Date().toISOString().slice(0,10), which is the UTC date. A show after midnight local time (CET) gets the previous day's session; use the local date."]}
+    ]
+  },
+  "test_report_links": ["/app/tests/plan_inspect.py", "/app/tests/plan_private_check.py"],
+  "action_items": [
+    "Checklists.jsx: stop giving item ids by line position when saving the template (match by text or keep ids through stable editor rows)",
+    "GET /groups/{gid}/status: an empty group must not report confirmed:true (T18 wording)",
+    "Timeline.jsx: stop the track prefix label from covering and blocking chips that start at 00:00",
+    "Tasks: limit the assignee and mention options to production members",
+    "Add specific error codes/titles for 'section has sub-sections' and 'checklist run already exists for this session' (they now show category / cue-number messages)",
+    "Let optional checklist items be ticked after the required ones are done, or explain the lock",
+    "Use the shadcn date picker and nl-NL date/time formatting; use the local date for the default session",
+    "Clean up the 3 leftover 'TEST_structuur' plan templates created by tests/test_production.py (and add teardown to that test)"
+  ],
+  "critical_code_review_comments": [
+    "RunningOrder.parseMs('') returns 0, so a run field that was typed and then cleared is saved as 00:00 actual instead of being left out",
+    "The Tasks CSV export also leaves out archived tasks (only active shared tasks are exported). Make sure this is intended.",
+    "Checklists 'No runs yet' only shows when there are no runs at all; when a checklist with no runs is selected, the right column is just empty",
+    "GroupCard: the useEffect depends on the object g, so every load() refetches the status of every group (N requests); fine for now",
+    "Plan template save stores sections and checklists globally (/plan-templates has no owner or scope); listing shows every template from every production"
+  ],
+  "updated_files": ["/app/tests/plan_inspect.py", "/app/tests/plan_private_check.py"],
+  "success_rate": {"backend": "not tested (frontend only)", "frontend": "92% (all requested flows pass; issues above are logic/UX defects, not blockers)"},
+  "seed_data_creation": "Created TEST_Plan_It5 (full duplicate of the sample), TEST_Plan_It5_Empty, plan template TEST_TPL_It5, and users TEST_it5_viewer/TEST_it5_admin/TEST_it5_mobile with pairings. All were deleted by id. Sample 'De Lichtjesparade' verified unchanged (3 timings rev 1, sections, group, checklist, 0 tasks, 0 variants).",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Use POST /api/productions/<samplePid>/duplicate {mode:'full', name:'TEST_...'} to get a safe copy with plan data (sections, timings, group 'Opening plein', 'Pre-show check'). Timeline drag: grab the chip at about +40px from its left edge (the left 20px is covered by the track label). Do not remove sonner toast DOM nodes in Playwright; it causes a React insertBefore crash. Dep kind option labels: 'na einde', 'met start', 'na bevestiging', 'veiligheid (nooit te overrulen)'. Mobile pairing: /m?code=<code> then pair-submit-btn redirects to /m/p/<pid>. /app/tests/plan_private_check.py <pid> pairs a viewer and an admin and checks private-note visibility and the export."
+}

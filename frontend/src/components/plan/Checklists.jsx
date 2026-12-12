@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { http } from "@/lib/api";
+import { localDate } from "./util";
 
 export function RunView({ run, t, err, onChange, testPrefix = "run", client = http }) {
   const check = (it, done) => client.post(`/checklist-runs/${run.id}/items/${it.id}`, { done }).then((r) => onChange(r.data)).catch(err);
@@ -17,9 +18,10 @@ export function RunView({ run, t, err, onChange, testPrefix = "run", client = ht
           <Checkbox checked={it.done} disabled={!!run.completed_at} onCheckedChange={(v) => check(it, !!v)} data-testid={`${testPrefix}-item-${it.id}`} />
           <span className={it.done ? "text-muted-foreground line-through" : ""}>{it.text}</span>
           {!it.required && <span className="text-[10px] text-muted-foreground">({t("optional")})</span>}
-          {it.by && <span className="ml-auto text-[10px] text-muted-foreground">{it.by} · {new Date(it.at).toLocaleTimeString()}</span>}
+          {it.by && <span className="ml-auto text-[10px] text-muted-foreground">{it.by} · {new Date(it.at).toLocaleTimeString("nl-BE")}</span>}
         </label>
       ))}
+      {run.completed_at && <p className="text-[11px] text-muted-foreground">{t("All required items are done; this session's run is locked for the record.")}</p>}
     </div>
   );
 }
@@ -29,12 +31,12 @@ export function Checklists({ pid, t, err }) {
   const [runs, setRuns] = useState([]);
   const [sel, setSel] = useState(null);
   const [edit, setEdit] = useState({ name: "", phase: "pre_show", text: "" });
-  const [session, setSession] = useState(() => `${new Date().toISOString().slice(0, 10)} ${t("show")}`);
+  const [session, setSession] = useState(() => `${localDate()} ${t("show")}`);
   const load = () => Promise.all([http.get(`/productions/${pid}/checklists`).then((r) => setLists(r.data)), http.get(`/productions/${pid}/checklist-runs`).then((r) => setRuns(r.data))]).catch(err);
   useEffect(() => { load(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const cur = lists.find((c) => c.id === sel);
   const openEdit = (c) => { setSel(c?.id || null); setEdit(c ? { name: c.name, phase: c.phase, text: c.items.map((i) => (i.required ? "" : "? ") + i.text).join("\n") } : { name: "", phase: "pre_show", text: "" }); };
-  const items = edit.text.split("\n").map((l) => l.trim()).filter(Boolean).map((l, i) => ({ text: l.replace(/^\?\s*/, ""), required: !l.startsWith("?"), id: cur?.items[i]?.id }));
+  const items = edit.text.split("\n").map((l) => l.trim()).filter(Boolean).map((l) => { const text = l.replace(/^\?\s*/, ""); return { text, required: !l.startsWith("?"), id: cur?.items.find((x) => x.text === text)?.id }; });
   const save = () => (cur ? http.put(`/checklists/${cur.id}`, { name: edit.name, phase: edit.phase, items }) : http.post(`/productions/${pid}/checklists`, { name: edit.name, phase: edit.phase, items }))
     .then((r) => { setSel(r.data.id); load(); }).catch(err);
   const start = () => http.post(`/checklists/${cur.id}/runs`, { session }).then(load).catch(err);

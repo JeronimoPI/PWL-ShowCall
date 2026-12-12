@@ -1,7 +1,7 @@
 # -*- mode: python ; coding: utf-8 -*-
 from PyInstaller.utils.hooks import collect_submodules
 
-hiddenimports = ['store_sqlite', 'collab', 'versions', 'authz', 'lan_tls']
+hiddenimports = ['store_sqlite', 'collab', 'versions', 'authz', 'lan_tls', 'production']
 hiddenimports += collect_submodules('uvicorn')
 hiddenimports += collect_submodules('argon2')
 

@@ -22,10 +22,12 @@ export default function Plan() {
     try {
       const [prod, cats, marks, sections, timings] = await Promise.all(
         [`/productions/${pid}`, `/productions/${pid}/categories`, `/productions/${pid}/marks`, `/productions/${pid}/sections`, `/productions/${pid}/timings`].map((u) => http.get(u).then((r) => r.data)));
-      const users = await http.get("/users").then((r) => r.data).catch(() => []);
+      // Assignees and mentions: members of this production plus the local owner, never every account on the host.
+      const members = await http.get(`/productions/${pid}/members`).then((r) => r.data).catch(() => []);
+      const users = [{ id: "local-owner", name: t("Local owner") }, ...members.map((m) => m.user).filter(Boolean)];
       setD({ prod, cats, marks, sections, timings, users });
     } catch (e) { err(e); }
-  }, [pid, err]);
+  }, [pid, err, t]);
   useEffect(() => { load(); }, [load]);
   const live = useLiveEvents(pid, load);
   const catMap = Object.fromEntries(d.cats.map((c) => [c.id, c]));

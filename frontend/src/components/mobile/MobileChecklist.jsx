@@ -4,12 +4,13 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { mhttp, cacheGet, cacheSet } from "@/lib/sync";
 import { RunView } from "@/components/plan/Checklists";
+import { localDate } from "@/components/plan/util";
 
 // Checklist mode (F15/F13): runs per session; ticking needs the host (checklists are not queued offline).
 export function MobileChecklist({ pid, t, online }) {
   const [lists, setLists] = useState([]);
   const [runs, setRuns] = useState([]);
-  const session = `${new Date().toISOString().slice(0, 10)} ${t("show")}`;
+  const session = `${localDate()} ${t("show")}`;
   const load = async () => {
     try {
       const [l, r] = await Promise.all([mhttp.get(`/productions/${pid}/checklists`), mhttp.get(`/productions/${pid}/checklist-runs`)]);

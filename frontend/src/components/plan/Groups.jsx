@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { http } from "@/lib/api";
-import { markLabel } from "./util";
+import { markLabel, localDate } from "./util";
 import { DepGraph } from "./DepGraph";
 
 const Sel = ({ value, onChange, items, testid, w = "w-44", ph }) => (
@@ -65,7 +65,7 @@ export function Groups({ pid, t, err, marks, catMap }) {
   const [gparent, setGparent] = useState("none");
   const [dep, setDep] = useState({ from_mark_id: "", to_mark_id: "", kind: "finish_start", delay_ms: 0 });
   const [vname, setVname] = useState("");
-  const [session, setSession] = useState(() => `${new Date().toISOString().slice(0, 10)} ${t("show")}`);
+  const [session, setSession] = useState(() => `${localDate()} ${t("show")}`);
   const [tick, setTick] = useState(0);
   const load = () => Promise.all([http.get(`/productions/${pid}/groups`).then((r) => setGroups(r.data)), http.get(`/productions/${pid}/dependencies`).then((r) => setDeps(r.data)),
     http.get(`/productions/${pid}/variants`).then((r) => setVariants(r.data))]).then(() => setTick((x) => x + 1)).catch(err);

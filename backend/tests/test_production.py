@@ -195,6 +195,8 @@ def test_t18_parallel_group_individual_confirmation(prod, cats, script):
     assert requests.post(f"{API}/groups/{g['id']}/confirmations", headers=H(tok), json={"session": "S1", "mark_id": vid["id"]}).status_code == 403
     st = S.post(f"{API}/groups/{g['id']}/confirmations", json={"session": "S1", "mark_id": vid["id"]}).json()
     assert st["confirmed"] is True
+    empty = S.post(f"{API}/productions/{prod['id']}/groups", json={"name": "leeg"}).json()
+    assert S.get(f"{API}/groups/{empty['id']}/status", params={"session": "S1"}).json()["confirmed"] is False
     assert S.get(f"{API}/groups/{g['id']}/status", params={"session": "S2"}).json()["confirmed"] is False
     assert S.post(f"{API}/groups/{g['id']}/duplicate").json()["confirmations"] == {}
 
@@ -236,6 +238,7 @@ def test_plan_template_export_package_roundtrip(prod):
         assert {"Akte 1", "Scène 1"} <= names
     finally:
         S.delete(f"{API}/productions/{other['id']}")
+        assert S.delete(f"{API}/plan-templates/{t['id']}").status_code == 200
     for what in ("running_order", "tasks", "checklists", "graph"):
         for fmt in ("csv", "json", "xlsx"):
             r = S.get(f"{API}/productions/{prod['id']}/plan-export", params={"what": what, "fmt": fmt})

@@ -21,7 +21,8 @@ DEP_KINDS = ["finish_start", "start_start", "confirm", "safety"]
 
 def me():
     p = current() or {}
-    return p.get("user_id", "local-owner"), p.get("name", "local")
+    name = p.get("name", "local")
+    return p.get("user_id", "local-owner"), "Lokale eigenaar" if name == "local" else name
 
 
 async def mark_of(pid, mid):
@@ -111,7 +112,7 @@ async def delete_section(sid: str):
     s = await get_or_404("sections", sid)
     await guard_plan(s["production_id"])
     if await db.sections.count_documents({"parent_id": sid}):
-        fail("ERR_0x1009", "section has sub-sections")
+        fail("ERR_0x1034", "move or delete its sub-sections first")
     await db.sections.delete_one({"id": sid})
     await db.timings.update_many({"section_id": sid}, {"$set": {"section_id": None}})
     await audit(s["production_id"], "delete", "section", sid, s["name"])
@@ -462,7 +463,7 @@ async def start_checklist_run(cid: str, body: RunStartIn):
     c = await get_or_404("checklists", cid)
     await guard_member(c["production_id"])
     if await db.checklist_runs.find_one({"checklist_id": cid, "session": body.session}, {"_id": 1}):
-        fail("ERR_0x1002", f"run for session {body.session}")
+        fail("ERR_0x1035", f"session {body.session}")
     _, name = me()
     doc = {"id": new_id(), "production_id": c["production_id"], "checklist_id": cid, "name": c["name"], "phase": c["phase"], "session": body.session,
            "items": [{**it, "done": False, "by": None, "at": None, "note": ""} for it in c["items"]], "started_by": name,
@@ -630,7 +631,7 @@ def group_status(g, session):
     sess = g.get("confirmations", {}).get(session, {})
     req = [x["mark_id"] for x in g["members"] if x.get("requires_ack", True)]
     return {"group_id": g["id"], "session": session, "members": {x["mark_id"]: sess.get(x["mark_id"]) for x in g["members"]},
-            "pending": [m for m in req if m not in sess], "confirmed": all(m in sess for m in req)}
+            "pending": [m for m in req if m not in sess], "confirmed": bool(req) and all(m in sess for m in req)}
 
 
 @router.get("/groups/{gid}/status")
@@ -792,6 +793,16 @@ async def save_plan_template(pid: str, body: TemplateIn):
     await db.templates.insert_one(dict(doc))
     await audit(pid, "create", "template", doc["id"], body.name)
     return {k: doc[k] for k in ("id", "kind", "name", "created_at")}
+
+
+@router.delete("/plan-templates/{tid}")
+async def delete_plan_template(tid: str):
+    t = await get_or_404("templates", tid)
+    if not is_owner() or t.get("kind") != "plan":
+        fail("ERR_0x1022", "only the owner can delete plan templates")
+    await db.templates.delete_one({"id": tid})
+    await audit(None, "delete", "template", tid, t["name"])
+    return {"ok": True}
 
 
 @router.get("/plan-templates")

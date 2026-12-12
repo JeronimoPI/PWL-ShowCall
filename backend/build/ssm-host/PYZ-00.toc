@@ -3696,6 +3696,7 @@
   ('pkgutil', '/usr/local/lib/python3.11/pkgutil.py', 'PYMODULE'),
   ('platform', '/usr/local/lib/python3.11/platform.py', 'PYMODULE'),
   ('pprint', '/usr/local/lib/python3.11/pprint.py', 'PYMODULE'),
+  ('production', '/app/backend/production.py', 'PYMODULE'),
   ('pty', '/usr/local/lib/python3.11/pty.py', 'PYMODULE'),
   ('py_compile', '/usr/local/lib/python3.11/py_compile.py', 'PYMODULE'),
   ('pydantic',

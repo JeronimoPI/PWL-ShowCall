@@ -14,6 +14,7 @@ export function RunningOrder({ pid, t, err, reload, sections }) {
   const [f, setF] = useState({ name: "", kind: "scene", parent_id: "none", planned: "" });
   const [run, setRun] = useState(null);
   const [tpls, setTpls] = useState([]);
+  const [applyV, setApplyV] = useState("");
   const load = () => http.get(`/productions/${pid}/running-order`).then((r) => setRo(r.data)).catch(err);
   useEffect(() => { load(); http.get("/plan-templates").then((r) => setTpls(r.data)).catch(() => {}); }, [sections]); // eslint-disable-line react-hooks/exhaustive-deps
   const done = () => { reload(); load(); };
@@ -46,7 +47,7 @@ export function RunningOrder({ pid, t, err, reload, sections }) {
         <Button size="sm" variant="outline" className="h-9" onClick={() => setRun({ name: "", ms: {} })} data-testid="run-record-btn"><Timer className="mr-1 h-4 w-4" />{t("Record run durations")}</Button>
         <Button size="sm" variant="outline" className="h-9" data-testid="plan-template-save-btn" onClick={() => { const n = window.prompt(t("Template name")); if (n) http.post(`/productions/${pid}/plan-templates`, { name: n }).then(() => toast.success(t("Template saved"))).catch(err); }}><Save className="mr-1 h-4 w-4" />{t("Save as template")}</Button>
         {tpls.length > 0 && (
-          <Select onValueChange={(id) => http.post(`/productions/${pid}/plan-templates/${id}/apply`).then(done).catch(err)}>
+          <Select value={applyV} onValueChange={(id) => { setApplyV(""); http.post(`/productions/${pid}/plan-templates/${id}/apply`).then(() => { toast.success(t("Template applied")); done(); }).catch(err); }}>
             <SelectTrigger className="h-9 w-48" data-testid="plan-template-apply-select"><SelectValue placeholder={t("Apply template…")} /></SelectTrigger>
             <SelectContent>{tpls.map((x) => <SelectItem key={x.id} value={x.id}>{x.name}</SelectItem>)}</SelectContent>
           </Select>

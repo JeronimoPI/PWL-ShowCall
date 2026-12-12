@@ -91,6 +91,8 @@ export const NL_PLAN = {
   "Variants": "Varianten", "All Marks (no variant)": "Alle Marks (geen variant)", "New variant": "Nieuwe variant", "Graph": "Grafiek", "cycle detected": "cyclus gevonden", "off": "uit",
   "Add dependencies or groups to see the graph.": "Voeg afhankelijkheden of groepen toe om de grafiek te zien.", "No groups yet.": "Nog geen groepen.",
   "Offline: showing the last known state. Ticking items needs the host.": "Offline: laatst gekende toestand. Afvinken vraagt verbinding met de host.", "No checklists in this production.": "Geen checklists in deze productie.",
-  "Host not reachable": "Host niet bereikbaar", "Cycle detected": "Cyclus gevonden", "Safety logic cannot be overridden": "Veiligheidslogica kan niet overruled worden",
+  "Host not reachable": "Host niet bereikbaar", "Template applied": "Template toegepast", "Local owner": "Lokale eigenaar",
+  "All required items are done; this session's run is locked for the record.": "Alle verplichte items zijn klaar; de doorloop van deze sessie is vergrendeld voor de historiek.",
+  "Section has sub-sections": "Onderdeel heeft subonderdelen", "A checklist run already exists for this session": "Er bestaat al een doorloop voor deze sessie", "Cycle detected": "Cyclus gevonden", "Safety logic cannot be overridden": "Veiligheidslogica kan niet overruled worden",
   "Approval required": "Goedkeuring vereist", "Individual confirmation required": "Individuele bevestiging vereist",
 };

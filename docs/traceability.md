@@ -1,4 +1,4 @@
-# Traceability matrix — gate 1 "Core" + gate 2 "Collaboration" (F01–F23, acceptance T01–T23)
+# Traceability matrix — gates 1 "Core", 2 "Collaboration", 3 "Production" (F01–F23, acceptance T01–T23)
 
 Legend: **implemented** · **partial** · **blocked** · **planned**. Tests: `backend/tests/*` (pytest), `desktop/test/*` (node:test), `desktop main.js --smoke` (real Electron), testing-agent reports `/app/test_reports/iteration_*.json`.
 
@@ -17,6 +17,13 @@ Legend: **implemented** · **partial** · **blocked** · **planned**. Tests: `ba
 | T22 (basis) | Install on both OS, migration/backup | **partial** | Linux packaged app smoke passed; Windows/macOS via CI workflow (not run here); schema_migrations + backups |
 | T23 (basis) | NL/EN/FR/DE, stable codes | **partial** | NL/EN complete, FR/DE keys prepared (fallback EN), ERR_0x10xx stable |
 | Offline cross-platform smoke | — | **implemented on Linux**, CI for win/mac | `docs/evidence/smoke.json`, `smoke-packaged-linux.json`, screenshots |
+
+## Gate-3 acceptance cases (2026-12-12)
+| Test | Requirement | Status | Evidence |
+|------|-------------|--------|----------|
+| T12 | Moving a timeline Mark leaves the text anchor and external cue unchanged; planned and measured duration are kept apart | **implemented** | `test_production.py::test_t12_*` (move between sections: anchor, display, revision and `external_ref` unchanged; stale timing 409; measured ≠ planned; runs, average, cumulative start, nesting cycle ERR_0x1030); UI drag retime verified against the workspace (iteration_5); `g3-timeline*.jpg` |
+| T13 | Private note not visible to an unauthorised user; checklist per session; deadlines and audit correct | **implemented** | `test_t13_private_note_invisible_to_others` (owner, other device, export and events all exclude it; 404 on reply/patch), `test_t13_tasks_deadlines_approval_threads_audit` (overdue, approval gate ERR_0x1032, thread with mentions, audit actions, archive), `test_t13_checklist_per_session` (one run per session, snapshot items, completion lock), restore-point test; UI iteration_5 |
+| T18 | Cycle A→B→A refused; parallel group keeps individual confirmation; override is never a machine-safety function | **implemented** | `test_t18_cycle_rejected` (direct, 3-step, self, group nesting, sequential-group cycle flagged in graph), `test_t18_parallel_group_individual_confirmation` (ERR_0x1033, per-member, per-session, empty group not confirmed, rights), `test_t18_override_never_safety` (ERR_0x1031 for safety kind and MOT Marks), `test_t18_variants_disable_without_removing`; UI iteration_5 |
 
 ## Gate-2 acceptance cases (2026-12-12)
 | Test | Requirement | Status | Evidence |
@@ -47,4 +54,7 @@ Legend: **implemented** · **partial** · **blocked** · **planned**. Tests: `ba
 | F21 | Accountless standalone, local accounts (Argon2id), QR pairing with single-use expiring codes, guest devices, revocation, LAN TLS with local CA, LAN-only binding, audit incl. denials, export right, encrypted packages, OS keychain IPC | partial: at-rest DB encryption + key recovery, 2FA, screen lock, watermarks, GDPR retention → planned |
 | F22 | Modules + deps, unsigned build pipeline, migrations, backups | partial (signing/notarisation needs PWL certificates) |
 | F23 | NL/EN, FR/DE prepared, stable codes, PWL branding | partial |
-| F07, F08, F12–F14, F18, F20 | — | planned (gates 3–6) |
+| F12 | Acts/scenes/numbers/parts tree, running order with reorder, category tracks, drag retime, relative/absolute time, start/end, timecode field, planned/measured/average, show comparison (runs), export | implemented; timecode chase/sync from external clocks → gate 4 |
+| F13 | Notes on text/Mark/scene/project, threads, mentions, private/shared, attachments (ids), assignment, deadlines, priority, custom statuses, approval, pre/post-show recurring checklists per session, dashboard/inbox, audit, archive, export | implemented; OS/push notifications → gate 5 (dashboard + inbox are the notification surface) |
+| F18 | Nested groups across categories, master/sub, parallel/sequential, delay, dependencies, variants, optional/disable, duplicate, templates (plan), graph, confirmations, cycle detection, communication-only overrides | implemented; bulk edit of group members across groups → planned |
+| F07, F08, F14, F20 | — | planned (gates 4–6) |

@@ -53,7 +53,7 @@ export function Timeline({ t, err, reload, cats, marks, sections, timings, catMa
         <p className="text-xs text-muted-foreground">{t("Drag a chip to retime it. The text anchor and external cue number never change.")}</p>
       </div>
       <div className="overflow-x-auto rounded border bg-card/40 p-3">
-        <div ref={ref} className="relative min-w-[900px]" onPointerMove={(e) => drag && setDrag({ ...drag, ms: toMs(e.clientX) })}
+        <div ref={ref} className="relative ml-10 min-w-[900px]" onPointerMove={(e) => drag && setDrag({ ...drag, ms: toMs(e.clientX) })}
           onPointerUp={() => { if (drag) { drop(drag.tm, drag.ms); setDrag(null); } }} onPointerLeave={() => setDrag(null)}>
           <div className="relative h-8 border-b" data-testid="timeline-sections">
             {leaves.list.map((s) => (
@@ -66,7 +66,7 @@ export function Timeline({ t, err, reload, cats, marks, sections, timings, catMa
             const ts = timings.filter((x) => x.category_id === c.id);
             return (
               <div key={c.id} className="relative h-9 border-b border-dashed" data-testid={`timeline-track-${c.prefix}`}>
-                <span className="absolute left-0 top-2 z-10 font-mono text-[10px] font-semibold" style={{ color: c.color }}>{c.prefix}</span>
+                <span className="absolute -left-10 top-2 w-9 font-mono text-[10px] font-semibold" style={{ color: c.color }}>{c.prefix}</span>
                 {ts.map((tm) => {
                   const m = byMark[tm.mark_id];
                   const start = drag?.tm.id === tm.id ? drag.ms : abs(tm);

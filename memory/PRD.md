@@ -45,6 +45,12 @@ PWL designers/programmers (LX, video, audio, SFX, motion, deco), stage managers/
 - Tests: preview 67 passed/1 skipped; SQLite binary host 53 passed; LAN TLS 4 passed; desktop 4 passed; dev/packaged/packaged-LAN Electron smokes ok; testing agent iteration_3 (3 defects fixed) + iteration_4 (5/5 fixes pass).
 - Open: physical tablet field test (R-10), at-rest DB encryption + key recovery, 2FA, watermarks (T21 partial), Windows/macOS CI run (B-03), signing (B-04), OCR (B-02).
 
+## Gate 3 "Production" (2026-12-12) — F12 F13 F18, acceptance T12 T13 T18
+- backend/production.py (ADR-0012): sections tree + running order (cumulative start, totals, runs with per-section actuals, averages, deltas); timings separate from Marks (relative/absolute, start/end, timecode, planned vs measured, own revision); notes/tasks (targets project/mark/section/text, private=author-only and never exported/snapshotted/evented, assignee, due, priority, custom statuses, approval gate, threads + mentions, dashboard/inbox, archive); checklists templates + per-session runs (snapshot items, completion lock); groups (nesting w/o cycles, parallel/sequential, master, delay, optional/enabled, duplicate, per-member per-session confirmation), dependencies with cycle detection (incl. sequential groups), communication-only overrides (safety/MOT/SFX refused), variants, graph with topo order; plan templates (save/apply/delete); exports CSV/JSON/XLSX for running order, tasks, checklists, graph.
+- Snapshot/restore/package/clone/delete include planning collections (id remap). SQLite schema v3. Errors ERR_0x1030–0x1035. Sample production seeded with acts/scenes, timings, pre-show checklist, parallel group.
+- Frontend: /p/:pid/plan (Running order, Timeline drag, Notes & tasks, Checklists, Groups & dependencies + SVG graph), TopBar Planning button, mobile Checklist mode.
+- Tests: preview 79 passed/1 skipped; SQLite host 65 passed; testing agent iteration_5 92% → all issues fixed.
+
 ## Known blockers (historic)
 - B-01: desktop installer needs local store (SQLite port) — preview uses MongoDB.
 - B-02: OCR engine not bundled.
@@ -53,6 +59,8 @@ PWL designers/programmers (LX, video, audio, SFX, motion, deco), stage managers/
 ## Backlog
 - P0: SQLite store for desktop (B-01), bundle Tesseract OCR (B-02), run installer pipeline.
 - P1: anchor inline annotations to blocks; PDF text-layer selection → text anchors; script/device templates; keychain wiring in UI.
-- P0 (await PWL approval for gate 3): field test T15 on PWL iPad/Android on an isolated LAN; decide R-06 (Python host vs Node/TS).
+- P0 (await PWL approval for gate 4 Showcalling): sessions, GO/standby/ack state machine, cue monitor, adapters (spec 02 show sessions).
+- P1 (gate 3 follow-ups): shadcn date picker with nl locale for due dates, bulk edit of group members, deadline notifications (gate 5).
+- P0 (carried): field test T15 on PWL iPad/Android on an isolated LAN; decide R-06 (Python host vs Node/TS).
 - P1: at-rest encryption + key recovery (SQLCipher), 2FA for online admin, export watermarks, annotation geometry transfer on version release.
 - P2: gates 3–6 (timeline/tasks/groups/checklists, showcalling + adapters, AI/intercom/i18n, failover/signed releases).

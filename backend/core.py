@@ -50,6 +50,8 @@ ERRORS = {
     "ERR_0x1031": (422, "Safety logic cannot be overridden"),
     "ERR_0x1032": (409, "Approval required"),
     "ERR_0x1033": (422, "Individual confirmation required"),
+    "ERR_0x1034": (409, "Section has sub-sections"),
+    "ERR_0x1035": (409, "A checklist run already exists for this session"),
 }
 SCHEMA_VERSION = 1
 MAX_PACKAGE_BYTES = 2 * 1024 ** 3

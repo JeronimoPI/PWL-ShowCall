@@ -19,4 +19,6 @@
 | R-11 | Entity write and event append are separate transactions | A crash can drop one event (client refreshes late) | Clients re-fetch full state on reconnect; move to single SQLite transaction with relational schema (R-05) | Monitoring |
 | R-12 | At-rest DB encryption + key recovery not implemented | Stolen laptop exposes project DB | SQLCipher (or OS disk encryption policy) + recovery-key procedure, gate 6 | Open (T21 partial) |
 | R-13 | iOS Safari pauses PWAs in background, no guaranteed notifications | Missed alerts if relied upon | Shown in Device tab; not used for cues; paper script/pro intercom stay fallback | Accepted |
+| R-15 | Group confirmations mistaken for show acknowledgement | Operator relies on planning confirmation live | Labelled as communication; per-session; real acks only in gate-4 sessions | Controlled |
+| R-16 | Private notes lost on machine loss (never in backups/packages by design) | User loses personal notes | Documented; optional personal export planned | Accepted |
 | R-14 | Fuzzy version matching is text-based | Wrong candidate on heavy rewrites | Never auto-applied: always review; discipline report; rollback | Controlled |

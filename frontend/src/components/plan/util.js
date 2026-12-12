@@ -13,4 +13,6 @@ export const parseMs = (v) => {
   return p.reduce((a, x) => a * 60 + x, 0) * 1000;
 };
 
+export const localDate = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+
 export const markLabel = (m) => `${m.display}${m.title ? ` · ${m.title}` : ""}`;
