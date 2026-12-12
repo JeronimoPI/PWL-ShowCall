@@ -33,6 +33,18 @@ PWL designers/programmers (LX, video, audio, SFX, motion, deco), stage managers/
 - Desktop: secure IPC allowlist + validation, sandbox/contextIsolation, offline network guard, CSP UI bundle, keychain IPC, monitor recovery, smoke mode; real Electron smoke + packaged Linux app smoke pass.
 - Tests: preview 48 passed/1 skipped; SQLite host 38 passed; desktop node tests 4 passed.
 
+## Gate 2 "Collaboration" (2026-12-12) — F03 F04 F05 F15 F21, acceptance T03 T04 T05 T15 T21
+- Host API: principals (owner = accountless loopback/preview-open; devices = bearer tokens), deny-by-default route allowlist, per-production reusable roles × per-category actions + personal allow/deny overrides (deny wins), guards on every endpoint, readable-category filtering, blob guard, audit of denials (authz.py, ADR-0008).
+- Identity: local users (Argon2id optional password, soft delete), QR pairing (single-use 10-min codes, guest devices 1–72 h), device revoke (WS closes, PWA wipes cache), heartbeat (battery/mode/outbox) (collab.py).
+- Sync: monotone per-production event log + WebSocket (backlog/ready/ping) + polling fallback; idempotent outbox commands with operation_id + expected_revision → explicit conflicts; only Mark edits queueable (GO refused ERR_0x1024) (ADR-0010).
+- Versions: drafts beside active, exact/context/fuzzy(word-snapped)/orphan matching, review decisions (approve right), side-by-side diff, discipline report, release with show lock, review queue (re-place), rollback with anchor snapshots, annotations flagged (versions.py, ADR-0011).
+- LAN: lan_tls.py / `ssm-host --bind <ip>` — local CA + server cert, explicit interface, TLS + loopback listeners, serves PWA; desktop `SSM_LAN_BIND` (ADR-0009).
+- Mobile PWA `/m`: pairing, cues/script/checklist(placeholder gate 3)/device modes, IndexedDB cache + outbox, SW app shell, stale banner, conflict sheet, capabilities list.
+- Desktop UI: Team dialog (People/overrides, Roles matrix, Devices + pairing QR + LAN CA), Versions dialog (upload/review/diff/queue/release/rollback/show lock), live status + auto refresh, review badge.
+- Error codes added ERR_0x1020–0x1026 (0x1010–0x1016 already used by gate-1 UI/desktop). SQLite schema v2.
+- Tests: preview 67 passed/1 skipped; SQLite binary host 53 passed; LAN TLS 4 passed; desktop 4 passed; dev/packaged/packaged-LAN Electron smokes ok; testing agent iteration_3 (3 defects fixed) + iteration_4 (5/5 fixes pass).
+- Open: physical tablet field test (R-10), at-rest DB encryption + key recovery, 2FA, watermarks (T21 partial), Windows/macOS CI run (B-03), signing (B-04), OCR (B-02).
+
 ## Known blockers (historic)
 - B-01: desktop installer needs local store (SQLite port) — preview uses MongoDB.
 - B-02: OCR engine not bundled.
@@ -41,4 +53,6 @@ PWL designers/programmers (LX, video, audio, SFX, motion, deco), stage managers/
 ## Backlog
 - P0: SQLite store for desktop (B-01), bundle Tesseract OCR (B-02), run installer pipeline.
 - P1: anchor inline annotations to blocks; PDF text-layer selection → text anchors; script/device templates; keychain wiring in UI.
-- P2: gates 2–6 (LAN collaboration, roles, script versions, mobile client, timeline/tasks, showcalling, AI review, failover).
+- P0 (await PWL approval for gate 3): field test T15 on PWL iPad/Android on an isolated LAN; decide R-06 (Python host vs Node/TS).
+- P1: at-rest encryption + key recovery (SQLCipher), 2FA for online admin, export watermarks, annotation geometry transfer on version release.
+- P2: gates 3–6 (timeline/tasks/groups/checklists, showcalling + adapters, AI/intercom/i18n, failover/signed releases).

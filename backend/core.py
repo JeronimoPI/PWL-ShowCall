@@ -39,13 +39,13 @@ ERRORS = {
     "ERR_0x100D": (409, "Revision conflict: the Mark was changed elsewhere"),
     "ERR_0x100E": (422, "Unsafe or corrupt package"),
     "ERR_0x100F": (409, "Package schema is newer than this app"),
-    "ERR_0x1010": (401, "Token revoked, expired or invalid"),
-    "ERR_0x1011": (401, "Pairing or sign-in required"),
-    "ERR_0x1012": (403, "Permission denied"),
-    "ERR_0x1013": (401, "Pairing code invalid, used or expired"),
-    "ERR_0x1014": (422, "Command not allowed in the offline queue"),
-    "ERR_0x1015": (423, "Script version is locked or not editable"),
-    "ERR_0x1016": (422, "Unsafe network binding"),
+    "ERR_0x1020": (401, "Token revoked, expired or invalid"),
+    "ERR_0x1021": (401, "Pairing or sign-in required"),
+    "ERR_0x1022": (403, "Permission denied"),
+    "ERR_0x1023": (401, "Pairing code invalid, used or expired"),
+    "ERR_0x1024": (422, "Command not allowed in the offline queue"),
+    "ERR_0x1025": (423, "Script version is locked or not editable"),
+    "ERR_0x1026": (422, "Unsafe network binding"),
 }
 SCHEMA_VERSION = 1
 MAX_PACKAGE_BYTES = 2 * 1024 ** 3

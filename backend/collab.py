@@ -105,7 +105,7 @@ async def me():
 async def login(body: LoginIn):
     u = await db.users.find_one({"email": body.email.strip().lower()}, {"_id": 0})
     if not u or not u.get("password_hash") or not verify_password(u["password_hash"], body.password):
-        deny("ERR_0x1011", "Wrong e-mail or password", 401)
+        deny("ERR_0x1021", "Wrong e-mail or password", 401)
     tok, dev = await issue_device(u["id"], body.device_name, "desktop")
     return {"token": tok, "device": dev, "user": {"id": u["id"], "name": u["name"]}}
 
@@ -255,7 +255,7 @@ async def create_pairing(pid: str, body: PairingIn):
 async def pair_redeem(body: RedeemIn):
     rec = await db.pairings.find_one({"code_hash": token_hash(body.code.strip())}, {"_id": 0})
     if not rec or rec.get("used_at") or rec["expires_at"] < now():
-        deny("ERR_0x1013", "Pairing code invalid, used or expired", 401)
+        deny("ERR_0x1023", "Pairing code invalid, used or expired", 401)
     await db.pairings.update_one({"id": rec["id"]}, {"$set": {"used_at": now()}})
     tok, dev = await issue_device(rec["user_id"], body.device_name, body.profile, rec["guest"], rec["guest_hours"], rec["production_id"])
     PRINCIPAL.set({"kind": "device", "user_id": rec["user_id"], "device_id": dev["id"], "name": dev["name"]})

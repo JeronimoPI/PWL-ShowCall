@@ -28,7 +28,7 @@ jobs:
           python -m pytest tests/test_core.py tests/test_store_sqlite.py tests/test_cross_host.py -n 0 -q
       - name: Build host binary
         working-directory: backend
-        run: pyinstaller --noconfirm --onefile --name ssm-host --collect-submodules uvicorn --hidden-import store_sqlite --distpath ../desktop/host server.py
+        run: pyinstaller --clean --noconfirm --onefile --name ssm-host --collect-submodules uvicorn --collect-submodules argon2 --hidden-import store_sqlite --hidden-import collab --hidden-import versions --hidden-import authz --hidden-import lan_tls --distpath ../desktop/host server.py
       - name: Build UI
         working-directory: frontend
         env: { PUBLIC_URL: ".", REACT_APP_BACKEND_URL: "http://127.0.0.1:8765", INLINE_RUNTIME_CHUNK: "false", GENERATE_SOURCEMAP: "false" }

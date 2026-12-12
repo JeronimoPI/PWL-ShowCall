@@ -9,7 +9,7 @@ async function battery() {
 
 export function useMobileSync(pid, mode) {
   const [snap, setSnap] = useState(null);
-  const [conn, setConn] = useState("connecting");
+  const [conn, setConn] = useState(session.get()?.revoked ? "revoked" : "connecting");
   const [outbox, setOutbox] = useState([]);
   const [lastSync, setLastSync] = useState(null);
   const [now, setNow] = useState(Date.now());
@@ -39,6 +39,7 @@ export function useMobileSync(pid, mode) {
 
   useEffect(() => {
     let stop;
+    if (session.get()?.revoked) return undefined;
     (async () => {
       const cached = await readSnapshot(pid);
       if (cached) { setSnap(cached); setLastSync(cached.synced_at); }

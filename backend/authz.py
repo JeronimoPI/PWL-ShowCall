@@ -33,7 +33,7 @@ def new_token() -> str:
     return secrets.token_urlsafe(32)
 
 
-def deny(code="ERR_0x1012", msg="Permission denied", status=403):
+def deny(code="ERR_0x1022", msg="Permission denied", status=403):
     raise HTTPException(status_code=status, detail={"code": code, "message": msg})
 
 
@@ -62,7 +62,7 @@ async def resolve_principal(conn: HTTPConnection):
     if tok:
         p = await principal_for_token(tok)
         if not p:
-            deny("ERR_0x1010", "Token revoked, expired or invalid", 401)
+            deny("ERR_0x1020", "Token revoked, expired or invalid", 401)
         if endpoint not in DEVICE_ROUTES and endpoint not in PUBLIC_ROUTES:
             deny()
     elif os.environ["OWNER_ACCESS"] == "open" or (conn.client and conn.client.host in LOOPBACK):
@@ -70,7 +70,7 @@ async def resolve_principal(conn: HTTPConnection):
     elif endpoint in PUBLIC_ROUTES:
         p = None
     else:
-        deny("ERR_0x1011", "Pairing or sign-in required", 401)
+        deny("ERR_0x1021", "Pairing or sign-in required", 401)
     PRINCIPAL.set(p)
     return p
 

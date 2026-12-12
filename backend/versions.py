@@ -70,7 +70,8 @@ def match_anchor(anchor, blocks):
     if not quote.strip():
         return {"status": "review", "method": "no_quote"}
     occ = [(b, i) for b in blocks for i in _find_all(b["text"], quote)]
-    cand = lambda b, i: {"type": "text", "block_id": b["id"], "start": i, "end": i + len(quote)}
+    def cand(b, i):
+        return {"type": "text", "block_id": b["id"], "start": i, "end": i + len(quote)}
     if len(occ) == 1:
         return {"status": "migrated", "method": "exact", "candidate": cand(*occ[0]), "score": 1.0}
     if len(occ) > 1:
@@ -175,7 +176,7 @@ async def get_review(vid: str):
 async def decide_review(vid: str, mid: str, body: DecisionIn):
     v = await get_or_404("script_versions", vid)
     if v["status"] != "draft":
-        fail("ERR_0x1015", "only draft versions can be reviewed")
+        fail("ERR_0x1025", "only draft versions can be reviewed")
     ms = v.get("matches", [])
     x = next((x for x in ms if x["mark_id"] == mid), None)
     if not x:
@@ -226,7 +227,7 @@ async def activate_version(vid: str):
     await guard(s["production_id"], "approve")
     await guard(s["production_id"], "manage_scripts")
     if s.get("show_locked"):
-        fail("ERR_0x1015", "active version is locked during show")
+        fail("ERR_0x1025", "active version is locked during show")
     if v["id"] == s.get("active_version_id"):
         return {"ok": True, "already": True}
     await create_restore_point(s["production_id"], f"Automatisch: vóór activeren {v['name']} v{v['version']}")

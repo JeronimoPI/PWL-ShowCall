@@ -65,7 +65,7 @@ def ensure_certs(folder: Path, bind_ip: str, hostname: str = None):
 def check_bind(ip: str):
     addr = ipaddress.ip_address(ip)
     if addr.is_unspecified:
-        raise SystemExit("ERR_0x1016 refuse to bind 0.0.0.0/:: — choose one LAN interface address (spec 02)")
+        raise SystemExit("ERR_0x1026 refuse to bind 0.0.0.0/:: — choose one LAN interface address (spec 02)")
     return ip
 
 
@@ -91,7 +91,9 @@ def main():
         import signal
         for s in (lan, local):
             s.install_signal_handlers = lambda: None
-        stop = lambda *_: [setattr(s, "should_exit", True) for s in (lan, local)]
+        def stop(*_):
+            for s in (lan, local):
+                s.should_exit = True
         signal.signal(signal.SIGTERM, stop)
         signal.signal(signal.SIGINT, stop)
         await asyncio.gather(lan.serve(), local.serve())

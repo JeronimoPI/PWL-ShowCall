@@ -61,7 +61,7 @@ def lan(tmp_path_factory):
 def test_refuses_unspecified_bind(tmp_path):
     r = subprocess.run([sys.executable, "lan_tls.py", "--bind", "0.0.0.0", "--port", str(free_port())], cwd=str(BACKEND), env=env_for(tmp_path),
                        capture_output=True, text=True, timeout=60)
-    assert r.returncode != 0 and "ERR_0x1016" in (r.stderr + r.stdout)
+    assert r.returncode != 0 and "ERR_0x1026" in (r.stderr + r.stdout)
 
 
 def test_tls_trusted_only_with_local_ca(lan):
@@ -82,7 +82,7 @@ def test_tls_trusted_only_with_local_ca(lan):
 
 def test_lan_requires_pairing_and_serves_pwa(lan):
     r = requests.get(f"{lan['url']}/api/productions", verify=lan["ca"], timeout=5)
-    assert r.status_code == 401 and r.json()["detail"]["code"] == "ERR_0x1011"
+    assert r.status_code == 401 and r.json()["detail"]["code"] == "ERR_0x1021"
     page = requests.get(f"{lan['url']}/m/p/x", verify=lan["ca"], timeout=5)
     assert page.ok and 'name="ssm-api" content="same-origin"' in page.text
     assert requests.get(f"{lan['url']}/../../etc/passwd", verify=lan["ca"], timeout=5).text.startswith("<!doctype html>")

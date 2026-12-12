@@ -19,5 +19,9 @@
 | MongoDB server (browser preview only) | preview store | SSPL | not bundled — desktop uses SQLite |
 | SQLite (Python stdlib) | desktop store | public domain | yes |
 | PyInstaller (build tool) | host binary | GPL-2.0 with bootloader exception | yes (bundled apps may be closed source) |
+| argon2-cffi 25.1 (gate 2) | Argon2id password hashes | MIT | yes |
+| cryptography 51 (gate 2) | local CA + LAN server certificates, package encryption | Apache-2.0 / BSD-3 | yes |
+| qrcode.react 4 (gate 2) | pairing QR in Team → Devices | ISC | yes |
+| websockets 17 (tests only) | WebSocket/WSS acceptance tests | BSD-3 | yes (not shipped) |
 
 PWL logo and wordmark: © Painting with Light, taken from pwl.be; replace with official brand files when supplied.

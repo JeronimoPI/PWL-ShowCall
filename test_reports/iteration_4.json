@@ -1,0 +1,27 @@
+{
+  "summary": "Frontend retest of gate-2 iteration-3 fixes (mobile 400x820 + desktop 1920x1080). All 5 fixes pass, and so does the quick regression. Fix 1 (T03): on seeded MOT 001 and CUR 001 (revision 1 from the migration), an admin device edited both offline while the host PATCHed both. On reconnect mobile-conflicts showed 2 conflicts with conflict-server/conflict-local (host vs local titles). keep-server on MOT kept the host title. use-mine on CUR applied the mobile title (rev 3). No silent overwrite. Fix 2: after 6s offline with the WS kept open, conn-status was 'live' again within 0.5s of set_offline(False) and the stale banner disappeared. Fix 3: v1->v2 fuzzy candidate for 'Opa, waarom is het' became 'Opaatje, waarom is het' (start 7, prefix 'LOTTE: '). After accept and release, the VID 001 chip sits before 'Opaatje'. Fix 4: after revoke, mobile-revoked-banner showed, cue rows went to 0, IndexedDB cache 1->0, outbox 0, and the ssm.seq.* keys were removed. An offline reload shows no production data. Fix 5: the role matrix fits (scrollWidth == clientWidth == 786). The 'beheer' header and grant-project-admin checkbox are inside the dialog. Regression: pairing, outbox flush on reconnect (1 queued -> 0, server updated), offline reload with stale banner and queued badge, Team dialog (all 3 tabs), Versions dialog, and gate-1 place-Mark (LX 001 created from a text selection via floating-mark-btn) all work.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Mobile revoked state after offline reload", "issue": "After revoke, an offline reload no longer shows mobile-revoked-banner. It shows the OFFLINE stale banner 'Je ziet de kopie uit de cache van —' (there is no cache any more) plus 'Laden… (nog geen kopie in de cache)'. localStorage 'ssm.device' (revoked token) is kept. No data leaks, but the message is misleading. Clear ssm.device or keep a 'revoked' flag so the banner survives a reload.", "selector": "[data-testid=mobile-stale-banner]", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Team > Rollen & rechten", "issues": ["Column headers break mid-word because of break-words with max-w-[64px]: 'verwijdere|n', 'categoriebe|heer', 'scriptbehe|er'. Use hyphens-auto with lang='nl', a smaller font, or rotated/abbreviated headers."]}
+    ]
+  },
+  "test_report_links": ["/app/tests/versions_setup_it4.py", "/app/tests/collab_helper.py"],
+  "action_items": [
+    "LOW: keep the revoked state across an offline reload: drop or flag ssm.device on revoke so mobile-revoked-banner shows instead of the empty-cache stale banner",
+    "LOW (cosmetic): role matrix headers break mid-word; use hyphenation or shorter labels"
+  ],
+  "critical_code_review_comments": [
+    "wipeDevice clears the cache, the outbox and ssm.seq.*, but keeps ssm.device (the revoked token). The token gets a 401 later, but the UI cannot tell it is revoked until it is online again."
+  ],
+  "updated_files": ["/app/tests/versions_setup_it4.py (new helper, test only)"],
+  "success_rate": {"backend": "not tested (frontend only)", "frontend": "100% of requested fixes (5/5); regression 6/6"},
+  "seed_data_creation": "Created TEST_it4_versions production and 3 TEST_it4_admin users; all deleted (production DELETE 200, users soft-deleted 200). Seeded titles for MOT 001, CUR 001 and SM 001 were restored. Side effect: their revisions went up (MOT 3, CUR 4, SM 3) because of the test edits and restores.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Pair: python3 /app/tests/collab_helper.py <pid> admin TEST_x -> /m?code=..., click pair-submit-btn. After pairing it lands directly on /m/p/<pid> (cues mode). Seeded Marks all have revisions now. The marks list is GET /api/productions/<pid>/marks; GET /api/marks/<id> returns 405. Revoke: GET /api/productions/<pid>/devices (filter by user_id), then POST /api/devices/<did>/revoke?production_id=<pid>. Versions: python3 /app/tests/versions_setup_it4.py creates a production with v1 and the VID mark. Place-Mark: select text with a JS Range in inline-view, mouse up, click floating-mark-btn."
+}

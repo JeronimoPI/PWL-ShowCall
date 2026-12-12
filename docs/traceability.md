@@ -1,4 +1,4 @@
-# Traceability matrix — gate 1 "Core" (F01–F23, acceptance T01–T23)
+# Traceability matrix — gate 1 "Core" + gate 2 "Collaboration" (F01–F23, acceptance T01–T23)
 
 Legend: **implemented** · **partial** · **blocked** · **planned**. Tests: `backend/tests/*` (pytest), `desktop/test/*` (node:test), `desktop main.js --smoke` (real Electron), testing-agent reports `/app/test_reports/iteration_*.json`.
 
@@ -18,6 +18,15 @@ Legend: **implemented** · **partial** · **blocked** · **planned**. Tests: `ba
 | T23 (basis) | NL/EN/FR/DE, stable codes | **partial** | NL/EN complete, FR/DE keys prepared (fallback EN), ERR_0x10xx stable |
 | Offline cross-platform smoke | — | **implemented on Linux**, CI for win/mac | `docs/evidence/smoke.json`, `smoke-packaged-linux.json`, screenshots |
 
+## Gate-2 acceptance cases (2026-12-12)
+| Test | Requirement | Status | Evidence |
+|------|-------------|--------|----------|
+| T03 | Two clients edit the same Mark offline; reconnect shows the conflict, no silent overwrite | **implemented** | `test_collab.py::test_t03_*` (conflict with host+local version, idempotent replay, deleted-elsewhere, revision required, events after seq, WebSocket live event); UI: iteration_3/4 (mobile conflict sheet, keep host / use mine, also on migrated seed Marks); `docs/evidence/g2-mobile-conflict.jpg` |
+| T04 | Video editor deletes a light Mark via API → 403, no data mutation or blob leak | **implemented** | `test_t04_*` (403 ERR_0x1022 + audit `denied`, Marks unchanged, attachment of an unreadable category 403, deny override hides category, owner-only routes 403, export right, other production invisible); UI read-only sheet (iteration_3) |
+| T05 | New version moves/removes text; unique matches migrate; doubt and missing text in the review list; rollback keeps history | **implemented** | `test_t05_version_transfer_review_and_rollback` (moved → migrated, removed → orphan, changed → fuzzy review, show lock 423, release, review queue, rollback restores anchors + history), `test_t05_review_decision_requires_approve`, `test_t05_fuzzy_candidate_snaps_to_word_boundaries`; UI full flow iteration_3/4 |
+| T15 | Tablet on a LAN without internet; cache after an outage, stale banner and reconnect; no missed GO replayed | **partial** | Browser PWA: SW shell + IndexedDB cache, offline reload, STALE banner, outbox, reconnect flush (iteration_3/4, `g2-mobile-*.jpg`). LAN: `test_lan_tls.py` (TLS host on the interface IP, pairing + WSS live events, PWA served by the host) and a packaged LAN-mode smoke (`g2-smoke-packaged-linux-lan.json`). GO: no live actions exist; the outbox refuses `session.go` (ERR_0x1024). **Not yet run on a physical iPad/Android tablet on an isolated venue network** |
+| T21 | Revoked token, ZIP traversal, invalid IPC, export ban, encryption and key recovery | **partial** | revoked token → 401 ERR_0x1020 + WS closed + PWA wipe (`test_t21_pairing_single_use_and_revocation`, iteration_4); single-use/expiring pairing; Argon2id login; ZIP traversal + encrypted packages + IPC (gate 1). Export ban via `export` right (`test_t04_override…`). **Open:** at-rest DB encryption + key-recovery procedure (planned gate 6, SQLCipher candidate), 2FA for online admin, export watermarks |
+
 ## Requirements
 | Req | Item | Status |
 |-----|------|--------|
@@ -31,7 +40,11 @@ Legend: **implemented** · **partial** · **blocked** · **planned**. Tests: `ba
 | F16 (basis) | Autosave, restore points, local backups with integrity check & restore | implemented (basic); external/cloud backup → planned |
 | F17 | CSV/TSV/XLSX/JSON/XML/clipboard/project, mapping, presets, detection, conflicts, selective update, preview, transactional undo, history | implemented; adapters grandMA/QLab/Resolume **NOT VALIDATED**; PDF/DOCX/API import, periodic sync → planned |
 | F19 | Tools, styles, groups, layers, lock/hide, Mark link, symbols, stylus, undo/redo, export per layer | implemented; polygons & SVG/PNG custom symbols → planned |
-| F21 | Accountless standalone, encrypted packages, OS keychain IPC, audit, offline guard | partial (at-rest DB encryption → planned, SQLCipher candidate) |
+| F03 | Standalone + LAN host without internet, live changes (events + WS), offline outbox, conflict check, audit with actor/device/operation, reconnect, no GO replay | implemented (LAN); online host → planned (same contracts, gate 6) |
+| F04 | Reusable roles per production, per-category actions (read/create/update/delete/approve/number/categories/scripts/export/admin), personal allow/deny overrides, server enforcement, deny by default | implemented; central role library across productions → planned |
+| F05 | All source versions with author/date/description, one active + drafts, side-by-side diff, text matching + Mark transfer, review, orphan list, discipline report, release, rollback, show lock | implemented; annotation geometry transfer (flagged for review only) → planned |
+| F15 | Browser/PWA client (/m), LAN/online, QR pairing, script/cue modes, edit per rights, device profile + status + battery, visual/audio/vibrate tests, cache + reconnect, browser limits shown | implemented; checklist mode → gate 3 (F13); showcalling on mobile → gate 4 |
+| F21 | Accountless standalone, local accounts (Argon2id), QR pairing with single-use expiring codes, guest devices, revocation, LAN TLS with local CA, LAN-only binding, audit incl. denials, export right, encrypted packages, OS keychain IPC | partial: at-rest DB encryption + key recovery, 2FA, screen lock, watermarks, GDPR retention → planned |
 | F22 | Modules + deps, unsigned build pipeline, migrations, backups | partial (signing/notarisation needs PWL certificates) |
 | F23 | NL/EN, FR/DE prepared, stable codes, PWL branding | partial |
-| F03–F05, F07, F08, F12–F15, F18, F20 | — | planned (gates 2–6) |
+| F07, F08, F12–F14, F18, F20 | — | planned (gates 3–6) |

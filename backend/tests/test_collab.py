@@ -87,7 +87,7 @@ def test_t04_video_editor_cannot_delete_light_mark(prod, cats, script, video):
     m = mk(prod, script, cats["LX"], "LX van licht", 1, 0, 8)
     before = S.get(f"{API}/productions/{prod['id']}/marks").json()
     r = requests.delete(f"{API}/marks/{m['id']}", headers=H(video["token"]))
-    assert r.status_code == 403 and code(r) == "ERR_0x1012"
+    assert r.status_code == 403 and code(r) == "ERR_0x1022"
     r = requests.patch(f"{API}/marks/{m['id']}", json={"title": "hack"}, headers=H(video["token"]))
     assert r.status_code == 403
     assert S.get(f"{API}/productions/{prod['id']}/marks").json() == before
@@ -184,7 +184,7 @@ def test_t03_events_after_seq_and_live_go_never_queued(prod, cats, script, light
     for kind in ("session.go", "go", "show.go"):
         r = requests.post(f"{API}/productions/{prod['id']}/commands", headers=H(light["token"]),
                           json={"operation_id": op(), "kind": kind, "payload": {}})
-        assert r.status_code == 422 and code(r) == "ERR_0x1014"
+        assert r.status_code == 422 and code(r) == "ERR_0x1024"
 
 
 def test_t03_websocket_live_event(prod, cats, script, light):
@@ -238,7 +238,7 @@ def test_t05_version_transfer_review_and_rollback(prod, cats, script):
     # show lock blocks activation
     S.post(f"{API}/scripts/{script['id']}/show-lock", json={"locked": True})
     r = S.post(f"{API}/versions/{rev['version']['id']}/activate")
-    assert r.status_code == 423 and code(r) == "ERR_0x1015"
+    assert r.status_code == 423 and code(r) == "ERR_0x1025"
     S.post(f"{API}/scripts/{script['id']}/show-lock", json={"locked": False})
     act = S.post(f"{API}/versions/{rev['version']['id']}/activate").json()
     assert act["ok"] and act["counts"]["orphan"] >= 1
@@ -278,12 +278,12 @@ def test_t21_pairing_single_use_and_revocation(prod, roles):
     dev = pair(prod, roles, "viewer", "Gast", guest=True)
     assert dev["device"]["guest"] and dev["device"]["expires_at"]
     r = requests.post(f"{API}/pairing/redeem", json={"code": dev["code"]})
-    assert r.status_code == 401 and code(r) == "ERR_0x1013"
+    assert r.status_code == 401 and code(r) == "ERR_0x1023"
     assert requests.get(f"{API}/productions/{prod['id']}/marks", headers=H(dev["token"])).status_code == 200
     assert requests.post(f"{API}/marks", headers=H(dev["token"]), json={"production_id": prod["id"], "category_id": "x"}).status_code in (403, 404)
     S.post(f"{API}/devices/{dev['device']['id']}/revoke", params={"production_id": prod["id"]})
     r = requests.get(f"{API}/productions/{prod['id']}/marks", headers=H(dev["token"]))
-    assert r.status_code == 401 and code(r) == "ERR_0x1010"
+    assert r.status_code == 401 and code(r) == "ERR_0x1020"
     assert requests.get(f"{API}/productions", headers=H("not-a-token")).status_code == 401
 
 

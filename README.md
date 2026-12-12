@@ -1,8 +1,8 @@
-# PWL Show Script Manager — Phase 1 "Core" (roadmap gate 1)
+# PWL Show Script Manager — gate 2 "Collaboration" review build
 
 Offline-first desktop tool by Painting with Light (PWL) to import show scripts, place cue **Marks**, annotate, number, import cue lists and export production documents. Source files are never modified; Marks and annotations are stored separately and anchored (block + offsets + quote/prefix/suffix, or page + normalised x/y).
 
-Status: **gate 1 review build — do not advance to gate 2 without PWL approval.** Requirement status: `docs/traceability.md`. Specs: `docs/spec/01–04.md`.
+Status: **gate 2 review build (gate 1 accepted) — do not advance to gate 3 without PWL approval.** Requirement status: `docs/traceability.md`. Specs: `docs/spec/01–04.md`.
 
 ## Layout
 ```
@@ -10,11 +10,16 @@ backend/            Host API (FastAPI). STORE=sqlite (desktop, ADR-0006) or STOR
   store_sqlite.py   SQLite WAL document store + schema_migrations
   core.py           errors ERR_0x10xx, numbering (insert numbering), anchors, restore points
   extract.py / importers.py / exporters.py / local_store.py (atomic writes) / seed.py
-  tests/            test_core, test_store_sqlite, test_acceptance (T01–T21), test_cross_host, test_ssm_api
-frontend/           React UI (PDF.js worker + fonts bundled → no network)
+  authz.py          principals, tokens, deny-by-default ACL (ADR-0008)
+  collab.py         users, roles, members, devices, QR pairing, events + WebSocket, LAN info (ADR-0009/0010)
+  versions.py       script versions, Mark matching, review, release, rollback, show lock (ADR-0011)
+  lan_tls.py        LAN host: local CA + server cert, explicit interface bind, TLS + loopback listeners
+  tests/            test_core, test_store_sqlite, test_acceptance (gate 1), test_collab (T03 T04 T05 T15 T21), test_lan_tls, test_cross_host, test_ssm_api
+frontend/           React UI (PDF.js worker + fonts bundled → no network); /m = mobile PWA (sw.js, manifest, IndexedDB outbox)
 desktop/            Electron shell: main.js, preload.js, ipc.js (validated IPC), windowing.js, scripts/prepare-ui.js, test/
 .github/workflows/  desktop-build.yml — Windows x64, macOS x64 + arm64: tests, host binary, UI, Electron smoke, unsigned installers, checksums
-docs/               ADRs 0001–0007, risk register, migration plan, test plan + results, spikes, licences, traceability, evidence/
+scripts/            build-and-smoke.sh — host binary, UI, desktop tests, dev/packaged/LAN Electron smokes → docs/evidence
+docs/               ADRs 0001–0011, risk register, migration plan, test plan + results, spikes, licences, traceability, evidence/
 ```
 
 ## Reproduce
@@ -24,10 +29,12 @@ cd backend && pip install -r requirements.txt
 python -m pytest tests/test_core.py tests/test_store_sqlite.py tests/test_cross_host.py -n 0 -q
 # 2. API/acceptance suite against a desktop (SQLite) host
 STORE=sqlite OWNER_ACCESS=loopback DATA_DIR=/tmp/ssm CORS_ORIGINS='*' SSM_TEST_HOOKS=1 python server.py --port 8790 &
-SSM_API_BASE=http://127.0.0.1:8790 python -m pytest tests/test_acceptance.py tests/test_ssm_api.py -q
+SSM_API_BASE=http://127.0.0.1:8790 python -m pytest tests/test_acceptance.py tests/test_collab.py tests/test_ssm_api.py -q
+python -m pytest tests/test_lan_tls.py -q          # LAN TLS host on this machine's interface IP
 # 3. host binary
 pip install pyinstaller
-pyinstaller --noconfirm --onefile --name ssm-host --collect-submodules uvicorn --hidden-import store_sqlite --distpath ../desktop/host server.py
+pyinstaller --clean --noconfirm --onefile --name ssm-host --collect-submodules uvicorn --collect-submodules argon2 --hidden-import store_sqlite \
+  --hidden-import collab --hidden-import versions --hidden-import authz --hidden-import lan_tls --distpath ../desktop/host server.py
 # 4. desktop UI bundle (strict CSP, no external scripts)
 cd ../frontend && PUBLIC_URL=. REACT_APP_BACKEND_URL=http://127.0.0.1:8765 INLINE_RUNTIME_CHUNK=false GENERATE_SOURCEMAP=false yarn build
 cd ../desktop && yarn install && yarn test && yarn prepare-ui
@@ -37,11 +44,26 @@ SSM_HOST_CMD=$PWD/host/ssm-host SSM_SMOKE_OUT=/tmp/smoke npx electron . --smoke 
 yarn dist:win   # NSIS EXE + MSI + portable     (on Windows)
 yarn dist:mac   # DMG x64 + arm64               (on macOS)
 npx electron-builder --linux dir -c.electronDist=node_modules/electron/dist   # local packaged smoke
+# all of 3–6 (Linux) in one go, evidence → docs/evidence/g2-*.json
+Xvfb :99 & scripts/build-and-smoke.sh
 ```
+
+## LAN without internet (gate 2)
+```bash
+# desktop app as LAN host on one interface (never 0.0.0.0): tablets use https://<ip>:8443/m
+SSM_LAN_BIND=192.168.1.20 SSM_LAN_PORT=8443 "PWL Show Script Manager"
+# or the bare host
+ssm-host --bind 192.168.1.20 --port 8443 --local-port 8765      # DATA_DIR/STORE as above
+```
+1. Install `https://<ip>:8443/api/lan/ca.crt` once on each tablet and check the SHA-256 fingerprint shown in Team → Devices. The PWA's offline mode needs a trusted certificate.
+2. Team → People: add a person and a role. Team → Devices: show the pairing QR (single use, 10 min) and scan it on the tablet.
+3. Revoke a device in Team → Devices. Its token stops working at once and the tablet wipes its cache.
+
+The browser preview runs with `OWNER_ACCESS=open` (anyone without a token is the owner). That is for review only. Desktop and LAN hosts use `OWNER_ACCESS=loopback`.
 Data location (desktop): `<userData>/data/project.db` (+ `-wal`), `<userData>/data/files/<sha256>`, `<userData>/data/backups/`.
 
 ## Migration & rollback
 `schema_migrations` in SQLite, `schema_version` in every package; newer data is refused (ERR_0x100F). Automatic restore points before import/renumber/script removal/restore; local backups with SHA-256 verify and restore-as-new-production. See `docs/migration-plan.md`.
 
 ## Live safety
-No cue outputs in phase 1; the show bar shows "Outputs disarmed" (ADR-0005).
+There are no cue outputs yet; the show bar shows "Outputs disarmed" (ADR-0005). The offline outbox accepts only Mark edits. GO and show actions are refused (ERR_0x1024), so nothing live can be queued or replayed after a reconnect.

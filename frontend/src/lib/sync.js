@@ -51,13 +51,15 @@ export async function wipeDevice() {
   await tx("cache", "readwrite", (s) => s.clear());
   await tx("outbox", "readwrite", (s) => s.clear());
   Object.keys(localStorage).filter((k) => k.startsWith("ssm.seq.")).forEach((k) => localStorage.removeItem(k));
+  const s = session.get();
+  if (s) session.set({ user: s.user, device: s.device, production_id: s.production_id, token: null, revoked: true });
 }
 
 // Live GO / show actions are never queued (spec 02); only Mark edits may wait offline.
 export const QUEUEABLE = new Set(["mark.update", "mark.create", "mark.delete"]);
 
 export async function enqueue(pid, kind, target, payload) {
-  if (!QUEUEABLE.has(kind)) throw new Error(`ERR_0x1014 · ${kind}`);
+  if (!QUEUEABLE.has(kind)) throw new Error(`ERR_0x1024 · ${kind}`);
   const op = { operation_id: `op-${uuid()}`, pid, kind, target_id: target?.id || null, expected_revision: target ? target.revision ?? 1 : null, payload,
     state: "pending", created_at: new Date().toISOString(), title: target?.display || payload?.title || "" };
   await outboxPut(op);

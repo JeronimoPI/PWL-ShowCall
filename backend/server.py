@@ -734,7 +734,7 @@ async def commands(pid: str, body: CommandIn):
 async def _command(pid: str, body: CommandIn):
     await guard_member(pid)
     if body.kind not in OUTBOX_KINDS:
-        fail("ERR_0x1014", body.kind)
+        fail("ERR_0x1024", body.kind)
     if not re.fullmatch(r"[A-Za-z0-9_.:-]{8,80}", body.operation_id):
         fail("ERR_0x100C", "operation_id")
     p = current() or {}
@@ -1030,7 +1030,7 @@ async def export(pid: str, fmt: str = "pdf", categories: str = "", script_id: st
     aq = {"production_id": pid, **({"script_id": script_id} if script_id else {})}
     me = (current() or {}).get("user_id", "local")
     anns = [a for a in await db.annotations.find(aq, {"_id": 0}).to_list(100000)
-            if ann_visible(a, readable, me) and (a.get("layer") != "shared" or not a.get("category_id") or a["category_id"] in wanted)] 
+            if ann_visible(a, readable, me) and (a.get("layer") != "shared" or not a.get("category_id") or a["category_id"] in wanted)]
     anns = [a for a in anns
             if not layers or ("personal" if a.get("layer") != "shared" else f"shared:{a.get('category_id')}") in layers.split(",")]
     if fmt == "svg":

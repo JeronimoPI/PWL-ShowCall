@@ -40,7 +40,7 @@ export function RolesTab({ t, pid, roles, load, err, cats }) {
           <div className="max-h-[48vh] overflow-auto rounded border">
             <table className="w-full text-xs" data-testid="role-matrix">
               <thead className="sticky top-0 bg-card">
-                <tr><th className="p-2 text-left">{t("Scope")}</th>{ACTIONS.map((a) => <th key={a} className="max-w-[64px] whitespace-normal break-words p-1 text-center text-[10px] font-medium leading-tight text-muted-foreground">{t(`acl.${a}`)}</th>)}</tr>
+                <tr><th className="p-2 text-left">{t("Scope")}</th>{ACTIONS.map((a) => <th key={a} className="max-w-[72px] whitespace-normal p-1 [hyphens:auto] text-center text-[10px] font-medium leading-tight text-muted-foreground">{t(`acl.${a}`)}</th>)}</tr>
               </thead>
               <tbody>
                 {rows.map((c) => (
