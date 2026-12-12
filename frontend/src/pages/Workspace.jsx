@@ -50,8 +50,8 @@ function useOps(d, ctx, history, t) {
       const res = await doIt();
       history.push({ label, undo, redo: redo || doIt });
       return res;
-    } catch (e) { notifyError(e, t); return null; }
-  }, [history, t]);
+    } catch (e) { notifyError(e, t); d.loadMarks(); return null; }
+  }, [history, t, d]);
 
   const refresh = useCallback(() => { d.loadMarks(); d.loadAnns(); }, [d]);
   const restoreMark = async (m) => { await http.post("/marks/restore", m); refresh(); };
@@ -72,7 +72,7 @@ function useOps(d, ctx, history, t) {
       let next;
       return act(t("Edit Mark"), async () => {
         if (next) { await restoreMark(next); return next; }
-        next = (await http.patch(`/marks/${m.id}`, patch)).data;
+        next = (await http.patch(`/marks/${m.id}`, { ...patch, expected_revision: m.revision })).data;
         refresh();
         return next;
       }, () => restoreMark(m));
@@ -233,13 +233,13 @@ export default function Workspace() {
         <div className="min-h-0 flex-1">
           <ResizablePanelGroup ref={panelGroup} direction="horizontal" autoSaveId={`ssm-ws-${shown.left ? 1 : 0}${shown.right ? 1 : 0}`}>
             {shown.left && <>
-              <ResizablePanel id="left" order={1} defaultSize={21} minSize={14} maxSize={40}><LeftPanel /></ResizablePanel>
+              <ResizablePanel id="left" order={1} defaultSize={21} minSize={14} maxSize={40}>{shown.swap ? <Inspector /> : <LeftPanel />}</ResizablePanel>
               <ResizableHandle withHandle data-testid="left-resize-handle" />
             </>}
             <ResizablePanel id="center" order={2} minSize={30} defaultSize={56}><CenterPanel /></ResizablePanel>
             {shown.right && <>
               <ResizableHandle withHandle data-testid="right-resize-handle" />
-              <ResizablePanel id="right" order={3} defaultSize={23} minSize={16} maxSize={42}><Inspector /></ResizablePanel>
+              <ResizablePanel id="right" order={3} defaultSize={23} minSize={16} maxSize={42}>{shown.swap ? <LeftPanel /> : <Inspector />}</ResizablePanel>
             </>}
           </ResizablePanelGroup>
         </div>

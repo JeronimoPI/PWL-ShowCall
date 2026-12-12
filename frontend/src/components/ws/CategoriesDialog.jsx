@@ -69,12 +69,12 @@ function Renumber({ cat, t, onDone }) {
       </div>
       {plan && (
         <div className="max-h-64 overflow-auto rounded-sm border" data-testid="renumber-preview">
-          <p className="border-b px-3 py-1.5 text-xs text-muted-foreground">{plan.changed} {t("changes")} · {t("locked numbers stay fixed, external refs never change")}</p>
+          <p className="border-b px-3 py-1.5 text-xs text-muted-foreground">{plan.changed} {t("changes")} · {t("locked numbers stay fixed, external refs never change")}{plan.conflicts > 0 && <span className="ml-2 font-semibold text-destructive" data-testid="renumber-conflicts">· {plan.conflicts} {t("conflicts: locked number out of order")}</span>}</p>
           <table className="w-full text-sm"><tbody>
             {plan.changes.map((c) => (
-              <tr key={c.mark_id} className={`border-b ${c.old !== c.new ? "bg-primary/5" : ""}`}>
+              <tr key={c.mark_id} data-testid={`renumber-row-${c.mark_id}`} className={`border-b ${c.conflict ? "bg-destructive/10" : c.old !== c.new ? "bg-primary/5" : ""}`}>
                 <td className="px-3 py-1 font-mono">{c.old}</td><td className="px-1">→</td><td className="px-3 py-1 font-mono font-semibold">{c.new}</td>
-                <td className="px-3 py-1 text-xs text-muted-foreground">{c.locked ? `[${t("locked")}]` : c.title}</td>
+                <td className="px-3 py-1 text-xs text-muted-foreground">{c.locked ? `[${t("locked")}]${c.conflict ? ` ${t("conflict")}` : ""}` : c.title}</td>
               </tr>
             ))}
           </tbody></table>

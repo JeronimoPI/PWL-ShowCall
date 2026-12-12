@@ -1,4 +1,5 @@
 import hashlib
+import zipfile
 import json
 import logging
 import os
@@ -13,8 +14,8 @@ from pymongo import ASCENDING, DESCENDING, IndexModel
 from starlette.middleware.cors import CORSMiddleware
 
 from core import (db, client, FILES_DIR, fail, now, new_id, get_or_404, audit, parse_number, fmt_number, sort_key,
-                  blocks_index_for, ensure_unique, next_number, apply_fields, production_counts, snapshot,
-                  create_restore_point, MODULE_DEPS, DEFAULT_MODULES, ERRORS)
+                  blocks_index_for, enrich_anchor, insert_number, ensure_unique, next_number, apply_fields, production_counts, snapshot,
+                  create_restore_point, STORE, SCHEMA_VERSION, DATA_DIR, MODULE_DEPS, DEFAULT_MODULES, ERRORS)
 from templates import FIELD_TEMPLATES
 from extract import detect, extract, ocr_available
 import exporters as ex
@@ -125,6 +126,7 @@ class MarkPatch(BaseModel):
     locked: Optional[bool] = None
     external_ref: Optional[str] = None
     display_mode: Optional[str] = None
+    expected_revision: Optional[int] = None
 
 
 class AnnotationIn(BaseModel):
@@ -225,7 +227,7 @@ async def clone_production(snap: dict, name: str, mode: str, files: dict = None,
 # ---------- meta ----------
 @api.get("/")
 async def root():
-    return {"app": "PWL Show Script Manager", "mode": "standalone", "ocr": ocr_available(), "errors": {k: v[1] for k, v in ERRORS.items()}}
+    return {"app": "PWL Show Script Manager", "mode": "standalone", "ocr": ocr_available(), "store": STORE, "schema_version": SCHEMA_VERSION, "errors": {k: v[1] for k, v in ERRORS.items()}}
 
 
 @api.get("/field-templates")
@@ -491,14 +493,18 @@ async def renumber_plan(cid: str, body: RenumberIn):
         q["script_id"] = body.script_id
     marks = await db.marks.find(q, {"_id": 0}).sort("sort_key", 1).to_list(100000)
     taken = {(m["major"], m["minor"]) for m in marks if m.get("locked")}
-    out, n = [], body.start
+    out, n, last = [], body.start, None
     for m in marks:
         if m.get("locked"):
-            out.append({"mark_id": m["id"], "old": m["display"], "new": m["display"], "locked": True, "title": m.get("title", ""), "major": m["major"], "minor": m["minor"]})
+            mine = (m["major"] or 0, m["minor"] or 0)
+            out.append({"mark_id": m["id"], "old": m["display"], "new": m["display"], "locked": True, "title": m.get("title", ""), "major": m["major"], "minor": m["minor"],
+                        "conflict": last is not None and mine <= last})
+            last = mine
             continue
         while (n, None) in taken:
             n += body.step
-        out.append({"mark_id": m["id"], "old": m["display"], "new": fmt_number(c, n, None), "locked": False, "title": m.get("title", ""), "major": n, "minor": None})
+        out.append({"mark_id": m["id"], "old": m["display"], "new": fmt_number(c, n, None), "locked": False, "title": m.get("title", ""), "major": n, "minor": None, "conflict": False})
+        last = (n, 0)
         n += body.step
     return c, out
 
@@ -506,7 +512,7 @@ async def renumber_plan(cid: str, body: RenumberIn):
 @api.post("/categories/{cid}/renumber/preview")
 async def renumber_preview(cid: str, body: RenumberIn):
     _, plan = await renumber_plan(cid, body)
-    return {"changes": plan, "changed": sum(1 for p in plan if p["old"] != p["new"])}
+    return {"changes": plan, "changed": sum(1 for p in plan if p["old"] != p["new"]), "conflicts": sum(1 for p in plan if p["conflict"])}
 
 
 @api.post("/categories/{cid}/renumber/apply")
@@ -534,17 +540,19 @@ async def list_marks(pid: str, script_id: Optional[str] = None):
 @api.post("/marks")
 async def create_mark(body: MarkIn):
     cat = await get_or_404("categories", body.category_id)
+    idx = await blocks_index_for(body.script_id)
+    anchor = enrich_anchor(body.anchor, idx)
+    key = sort_key(anchor, idx)
     if body.number:
         major, minor = parse_number(body.number)
     elif cat.get("numbering", "auto") == "auto":
-        major, minor = await next_number(cat)
+        major, minor = await insert_number(cat, body.script_id, key)
     else:
         major, minor = None, None
     await ensure_unique(cat, major, minor)
     fields = apply_fields(cat, body.fields, True)
-    idx = await blocks_index_for(body.script_id)
-    doc = {"id": new_id(), **body.model_dump(exclude={"number", "fields"}), "fields": fields, "major": major, "minor": minor,
-           "display": fmt_number(cat, major, minor), "sort_key": sort_key(body.anchor, idx), "created_at": now(), "updated_at": now()}
+    doc = {"id": new_id(), **body.model_dump(exclude={"number", "fields", "anchor"}), "anchor": anchor, "fields": fields, "major": major, "minor": minor,
+           "display": fmt_number(cat, major, minor), "sort_key": key, "revision": 1, "created_at": now(), "updated_at": now()}
     await db.marks.insert_one(dict(doc))
     doc.pop("_id", None)
     await audit(body.production_id, "create", "mark", doc["id"], doc["display"])
@@ -559,6 +567,8 @@ async def restore_mark(mark: dict):
         fail("ERR_0x100C", "mark snapshot incomplete")
     cat = await get_or_404("categories", mark["category_id"])
     await ensure_unique(cat, mark.get("major"), mark.get("minor"), mark["id"])
+    cur = await db.marks.find_one({"id": mark["id"]}, {"_id": 0, "revision": 1})
+    mark["revision"] = max(int((cur or {}).get("revision", 0)), int(mark.get("revision", 0))) + 1
     await db.marks.replace_one({"id": mark["id"]}, mark, upsert=True)
     await audit(mark["production_id"], "restore", "mark", mark["id"], mark.get("display"))
     return mark
@@ -568,6 +578,9 @@ async def restore_mark(mark: dict):
 async def patch_mark(mid: str, body: MarkPatch):
     m = await get_or_404("marks", mid)
     upd = body.model_dump(exclude_none=True)
+    expected = upd.pop("expected_revision", None)
+    if expected is not None and expected != m.get("revision", 1):
+        fail("ERR_0x100D", f"{m['display']} r{m.get('revision', 1)}")
     cat = await get_or_404("categories", upd.get("category_id", m["category_id"]))
     if "number" in upd or "category_id" in upd:
         if m.get("locked") and upd.get("locked") is not False:
@@ -583,8 +596,11 @@ async def patch_mark(mid: str, body: MarkPatch):
     if "fields" in upd:
         upd["fields"] = apply_fields(cat, {**m.get("fields", {}), **upd["fields"]}, False)
     if "anchor" in upd:
-        upd["sort_key"] = sort_key(upd["anchor"], await blocks_index_for(m.get("script_id")))
+        idx = await blocks_index_for(m.get("script_id"))
+        upd["anchor"] = enrich_anchor(upd["anchor"], idx)
+        upd["sort_key"] = sort_key(upd["anchor"], idx)
     upd["updated_at"] = now()
+    upd["revision"] = int(m.get("revision", 1)) + 1
     await db.marks.update_one({"id": mid}, {"$set": upd})
     await audit(m["production_id"], "update", "mark", mid, list(upd.keys()))
     return await get_or_404("marks", mid)
@@ -731,31 +747,41 @@ async def import_commit(body: ImportIn):
     await create_restore_point(body.production_id, f"Automatisch: vóór import {body.source_name}")
     bid = new_id()
     created, updated = [], []
-    for p in plan:
-        if p["action"] == "create" and p["category_id"]:
-            cat = cmap[p["category_id"]]
-            major, minor = p["major"], p["minor"]
-            if major is None and cat.get("numbering", "auto") == "auto":
-                major, minor = await next_number(cat)
-            anchor = {"type": "unplaced", "page": int(p["page"]) if str(p["page"]).isdigit() else None}
-            doc = {"id": new_id(), "production_id": body.production_id, "script_id": body.script_id, "category_id": cat["id"],
-                   "anchor": anchor, "sort_key": 1e12 + p["row"], "major": major, "minor": minor, "display": fmt_number(cat, major, minor),
-                   "locked": False, "external_ref": p["external_ref"], "display_mode": "", "title": p["title"],
-                   "description": p["description"], "fields": p["fields"], "import_batch": bid, "created_at": now(), "updated_at": now()}
-            await db.marks.insert_one(dict(doc))
-            created.append(doc["id"])
-        elif p["action"] == "update":
-            old = await db.marks.find_one({"id": p["target_id"]}, {"_id": 0})
-            upd = {}
-            for k in body.update_fields or ["title", "description", "fields"]:
-                if k == "fields":
-                    if p["fields"]:
-                        upd["fields"] = {**old.get("fields", {}), **p["fields"]}
-                elif p.get(k):
-                    upd[k] = p[k]
-            if upd:
-                updated.append(old)
-                await db.marks.update_one({"id": old["id"]}, {"$set": {**upd, "updated_at": now()}})
+    try:
+        for p in plan:
+            if p["action"] == "create" and p["category_id"]:
+                cat = cmap[p["category_id"]]
+                major, minor = p["major"], p["minor"]
+                if major is None and cat.get("numbering", "auto") == "auto":
+                    major, minor = await next_number(cat)
+                anchor = {"type": "unplaced", "page": int(p["page"]) if str(p["page"]).isdigit() else None}
+                doc = {"id": new_id(), "production_id": body.production_id, "script_id": body.script_id, "category_id": cat["id"],
+                       "anchor": anchor, "sort_key": 1e12 + p["row"], "major": major, "minor": minor, "display": fmt_number(cat, major, minor),
+                       "locked": False, "external_ref": p["external_ref"], "display_mode": "", "title": p["title"],
+                       "description": p["description"], "fields": p["fields"], "import_batch": bid, "revision": 1, "created_at": now(), "updated_at": now()}
+                await db.marks.insert_one(dict(doc))
+                created.append(doc["id"])
+            elif p["action"] == "update":
+                old = await db.marks.find_one({"id": p["target_id"]}, {"_id": 0})
+                upd = {}
+                for k in body.update_fields or ["title", "description", "fields"]:
+                    if k == "fields":
+                        if p["fields"]:
+                            upd["fields"] = {**old.get("fields", {}), **p["fields"]}
+                    elif p.get(k):
+                        upd[k] = p[k]
+                if upd:
+                    updated.append(old)
+                    await db.marks.update_one({"id": old["id"]}, {"$set": {**upd, "updated_at": now()}})
+        if os.environ.get("SSM_TEST_HOOKS") == "1" and body.rows and body.rows[0].get("__fail_after_first__") == "1":
+            raise RuntimeError("test hook: simulated failure")
+    except Exception as e:
+        # All-or-nothing: compensate partial work so no half import remains (T17).
+        await db.marks.delete_many({"id": {"$in": created}})
+        for old in updated:
+            await db.marks.replace_one({"id": old["id"]}, old)
+        await audit(body.production_id, "import_failed", "marks", bid, str(e)[:200])
+        fail("ERR_0x100C", f"import rolled back: {str(e)[:120]}")
     counts = {"created": len(created), "updated": len(updated), "skipped": sum(1 for p in plan if p["action"] in ("skip", "conflict"))}
     await db.imports.insert_one({"id": bid, "production_id": body.production_id, "source_name": body.source_name, "adapter": body.adapter,
                                  "mode": body.mode, "created_ids": created, "updated_snapshots": updated, "counts": counts,
@@ -790,7 +816,8 @@ async def import_undo(bid: str):
 async def export(pid: str, fmt: str = "pdf", categories: str = "", script_id: str = "", pages: str = "", mark_ids: str = "",
                  fields: str = "", title: str = "", header: str = "", footer: str = "", version: str = "v1", bw: bool = False,
                  size: str = "A4", orientation: str = "portrait", include_script: bool = False, toc: bool = True, legend: bool = True,
-                 width_mm: float = 0, height_mm: float = 0, attachments: bool = True, password: str = ""):
+                 width_mm: float = 0, height_mm: float = 0, attachments: bool = True, password: str = "",
+                 layers: str = "", page: int = 1, surface: str = "original"):
     prod = await module_on(pid, "export")
     if fmt in ("package", "zip"):
         snap = await snapshot(pid)
@@ -800,9 +827,10 @@ async def export(pid: str, fmt: str = "pdf", categories: str = "", script_id: st
         return Response(data, media_type="application/octet-stream", headers=disposition(prod["name"], ext))
     cats = {c["id"]: c for c in await db.categories.find({"production_id": pid}, {"_id": 0}).sort("order", 1).to_list(1000)}
     q = {"production_id": pid}
-    if categories:
-        q["category_id"] = {"$in": categories.split(",")}
-        cats = {k: v for k, v in cats.items() if k in q["category_id"]["$in"]}
+    # Explicit selection wins; otherwise hidden categories (visible=false) are never exported (T10).
+    wanted = categories.split(",") if categories else [k for k, c in cats.items() if c.get("visible", True)]
+    q["category_id"] = {"$in": wanted}
+    cats = {k: v for k, v in cats.items() if k in wanted}
     if script_id:
         q["script_id"] = script_id
     if mark_ids:
@@ -818,8 +846,14 @@ async def export(pid: str, fmt: str = "pdf", categories: str = "", script_id: st
     await audit(pid, "export", "production", pid, fmt)
     if fmt == "csv":
         return Response(ex.to_csv(rows, cols), media_type="text/csv", headers=disposition(name, "csv"))
+    aq = {"production_id": pid, **({"script_id": script_id} if script_id else {})}
+    anns = [a for a in await db.annotations.find(aq, {"_id": 0}).to_list(100000)
+            if not layers or ("personal" if a.get("layer") != "shared" else f"shared:{a.get('category_id')}") in layers.split(",")]
+    if fmt == "svg":
+        return Response(ex.annotations_svg(anns, page, surface), media_type="image/svg+xml", headers=disposition(f"{name} p{page}", "svg"))
     if fmt == "json":
-        body = json.dumps({"production": prod["name"], "categories": list(cats.values()), "marks": marks}, ensure_ascii=False, indent=1)
+        body = json.dumps({"production": prod["name"], "schema_version": ex.SCHEMA_VERSION, "categories": list(cats.values()), "marks": marks,
+                           "annotations": anns}, ensure_ascii=False, indent=1)
         return Response(body, media_type="application/json", headers=disposition(name, "json"))
     if fmt == "xlsx":
         return Response(ex.to_xlsx(rows, cols, name), media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -848,10 +882,65 @@ async def export(pid: str, fmt: str = "pdf", categories: str = "", script_id: st
 
 @api.post("/packages/import")
 async def import_package(file: UploadFile = File(...), password: str = Form("")):
-    project, files = ex.read_package(await file.read(), password or None)
+    try:
+        project, files = ex.read_package(await file.read(), password or None)
+    except zipfile.BadZipFile:
+        fail("ERR_0x100E", "not a zip package")
     if project.get("format") != "pwl-ssm":
         fail("ERR_0x100C", "not a PWL SSM package")
     pid = await clone_production(project, f'{project["production"]["name"]} (import)', "full", files)
+    return await get_or_404("productions", pid)
+
+
+# ---------- backups (F16 basics: local backup with integrity check) ----------
+@api.post("/productions/{pid}/backups")
+async def create_backup(pid: str):
+    snap = await snapshot(pid)
+    data = ex.build_package(snap, include_files=True)
+    bid = new_id()
+    folder = DATA_DIR / "backups" / pid
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / f"{now()[:19].replace(':', '')}-{bid[:8]}.ssm"
+    local_store.atomic_write(path, data)
+    rec = {"id": bid, "production_id": pid, "file": path.name, "sha256": hashlib.sha256(data).hexdigest(), "size": len(data),
+           "counts": {k: len(v) for k, v in snap.items() if isinstance(v, list)}, "at": now()}
+    await db.backup_records.insert_one(dict(rec))
+    await audit(pid, "backup", "production", bid, path.name)
+    rec.pop("_id", None)
+    return rec
+
+
+@api.get("/productions/{pid}/backups")
+async def list_backups(pid: str):
+    return await db.backup_records.find({"production_id": pid}, {"_id": 0}).sort("at", -1).to_list(200)
+
+
+async def _backup_bytes(bid):
+    rec = await get_or_404("backup_records", bid)
+    path = DATA_DIR / "backups" / rec["production_id"] / rec["file"]
+    data = path.read_bytes() if path.exists() else b""
+    return rec, data
+
+
+@api.post("/backups/{bid}/verify")
+async def verify_backup(bid: str):
+    rec, data = await _backup_bytes(bid)
+    ok = hashlib.sha256(data).hexdigest() == rec["sha256"]
+    if ok:
+        try:
+            ex.read_package(data)
+        except Exception:
+            ok = False
+    return {"ok": ok, "sha256": rec["sha256"]}
+
+
+@api.post("/backups/{bid}/restore")
+async def restore_backup(bid: str):
+    rec, data = await _backup_bytes(bid)
+    if hashlib.sha256(data).hexdigest() != rec["sha256"]:
+        fail("ERR_0x100E", "backup integrity check failed")
+    project, files = ex.read_package(data)
+    pid = await clone_production(project, f'{project["production"]["name"]} (back-up {rec["at"][:16]})', "full", files)
     return await get_or_404("productions", pid)
 
 

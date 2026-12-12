@@ -1,10 +1,9 @@
 const { contextBridge, ipcRenderer } = require("electron");
 
-// Project keys are protected by the OS keychain (macOS Keychain / Windows DPAPI) via safeStorage.
+const ALLOWED = ["app:info", "keychain:encrypt", "keychain:decrypt", "window:openScript"];
+
+// Only a fixed allowlist is exposed; main validates sender and payload again (defence in depth).
 contextBridge.exposeInMainWorld("ssmDesktop", {
   platform: process.platform,
-  keychain: {
-    encrypt: (text) => ipcRenderer.invoke("keychain:encrypt", text),
-    decrypt: (b64) => ipcRenderer.invoke("keychain:decrypt", b64),
-  },
+  invoke: (channel, payload) => (ALLOWED.includes(channel) ? ipcRenderer.invoke(channel, payload) : Promise.reject(new Error("ERR_0x1013 unknown channel"))),
 });

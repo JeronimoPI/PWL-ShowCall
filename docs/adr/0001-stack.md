@@ -1,16 +1,16 @@
 # ADR-0001 — Stack for gate 1 (deviation from spec 02)
 
-Status: **Proposed — needs PWL approval at gate 1 review**
+Status: **Accepted for gate 1, deviation pending PWL approval** (updated after the gate-1 "Core" iteration)
 
 ## Context
-Spec 02 describes a TypeScript monorepo: Electron desktop, React UI, PDF.js, local SQLite and a shared host API. This workspace provides React + FastAPI (Python) + MongoDB and an in-browser preview.
+Spec 02 proposes a TypeScript monorepo (Electron desktop, React UI, Node host, SQLite WAL). This workspace provides React + FastAPI (Python) + MongoDB.
 
 ## Decision
-- UI: React (as spec). PDF.js via `react-pdf`, worker bundled locally (`/pdf.worker.min.mjs`), fonts bundled via `@fontsource` — no CDN at runtime.
-- Host API: FastAPI (Python). All routes under `/api`, stable error codes `ERR_0x10xx`, language-independent.
-- Storage in the preview: MongoDB (`MONGO_URL`, `DB_NAME`) + content-addressed file store (`DATA_DIR/files/<sha256>`).
-- Desktop: Electron shell in `desktop/` loads the built UI and starts the host process.
+- UI: React (as spec), PDF.js via `react-pdf` with a locally bundled worker, fonts bundled via `@fontsource`.
+- Host: FastAPI (Python), shared by preview and desktop. Desktop starts it as an embedded loopback host (`127.0.0.1:8765`).
+- Storage: **SQLite WAL on the local host disk for the desktop** (`STORE=sqlite`, ADR-0006). MongoDB only for the browser preview (`STORE=mongo`). Both run the same API and the same regression suite.
+- Desktop: Electron with contextIsolation + sandbox, no Node in the renderer, strict IPC allowlist (ADR-0007).
 
-## Consequences / open items
-- **Deviation**: host API is Python, not TypeScript; store is MongoDB, not SQLite. The data layer is isolated in `core.py`/`server.py` collection calls so an SQLite repository can replace it. Until that is done the desktop installer needs a local MongoDB — tracked as **BLOCKER B-01** in the risk register. Alternatives: (a) port the store to SQLite in Python (recommended, ~1 sprint), (b) port the host API to TypeScript per spec 02, (c) ship an embedded MongoDB binary (licence SSPL review required).
-- Nothing changes without PWL approval.
+## Consequences
+- Remaining deviation: host language is Python, not TypeScript/Node. The host is bundled with PyInstaller (one binary per OS). Alternative (b) porting the host to Node/TypeScript remains possible because the API contract is HTTP + JSON and covered by tests.
+- REST paths are `/api/...` rather than `/v1/...`; command/event endpoints (`/commands`, `/events`, WebSocket) belong to gate 2 (collaboration).

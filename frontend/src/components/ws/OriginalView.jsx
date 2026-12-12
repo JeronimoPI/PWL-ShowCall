@@ -8,7 +8,7 @@ import { fileUrl } from "@/lib/api";
 import { AnnotationLayer } from "./AnnotationLayer";
 import { MarkPill, useSize } from "./common";
 
-pdfjs.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs";
+pdfjs.GlobalWorkerOptions.workerSrc = `${process.env.PUBLIC_URL}/pdf.worker.min.mjs`;
 const BASE_W = 800;
 
 function PageSurface({ page, children }) {

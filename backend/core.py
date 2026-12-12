@@ -10,11 +10,16 @@ from motor.motor_asyncio import AsyncIOMotorClient
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
 
-client = AsyncIOMotorClient(os.environ['MONGO_URL'])
-db = client[os.environ['DB_NAME']]
 DATA_DIR = Path(os.environ['DATA_DIR'])
 FILES_DIR = DATA_DIR / 'files'
 FILES_DIR.mkdir(parents=True, exist_ok=True)
+STORE = os.environ['STORE']
+if STORE == "sqlite":
+    from store_sqlite import SqliteStore
+    db = client = SqliteStore(DATA_DIR / "project.db")
+else:
+    client = AsyncIOMotorClient(os.environ['MONGO_URL'])
+    db = client[os.environ['DB_NAME']]
 
 ERRORS = {
     "ERR_0x1001": (404, "Not found"),
@@ -29,7 +34,12 @@ ERRORS = {
     "ERR_0x100A": (422, "Invalid number format"),
     "ERR_0x100B": (501, "OCR engine not installed"),
     "ERR_0x100C": (422, "Could not parse import file"),
+    "ERR_0x100D": (409, "Revision conflict: the Mark was changed elsewhere"),
+    "ERR_0x100E": (422, "Unsafe or corrupt package"),
+    "ERR_0x100F": (409, "Package schema is newer than this app"),
 }
+SCHEMA_VERSION = 1
+MAX_PACKAGE_BYTES = 2 * 1024 ** 3
 
 MODULE_DEPS = {"adapters": ["data_import"], "ocr": ["scripts"]}
 DEFAULT_MODULES = {"scripts": True, "annotations": True, "data_import": True, "adapters": True, "export": True, "ocr": False}
@@ -93,7 +103,38 @@ async def blocks_index_for(script_id):
     if not script_id:
         return {}
     s = await db.scripts.find_one({"id": script_id}, {"_id": 0, "blocks": 1})
-    return {b["id"]: {"page": b["page"], "i": i} for i, b in enumerate((s or {}).get("blocks", []))}
+    return {b["id"]: {"page": b["page"], "i": i, "text": b["text"]} for i, b in enumerate((s or {}).get("blocks", []))}
+
+
+def enrich_anchor(anchor: dict, idx: dict) -> dict:
+    """Add quote/prefix/suffix context (spec 02 anchors) so Marks can be re-anchored on new script versions."""
+    if anchor.get("type") != "text" or anchor.get("block_id") not in idx:
+        return anchor
+    text = idx[anchor["block_id"]]["text"]
+    a, z = max(0, int(anchor.get("start", 0))), min(len(text), int(anchor.get("end", anchor.get("start", 0))))
+    return {**anchor, "start": a, "end": z, "quote": text[a:z], "prefix": text[max(0, a - 32):a], "suffix": text[z:z + 32],
+            "page": idx[anchor["block_id"]]["page"]}
+
+
+async def insert_number(cat, script_id, key):
+    """Auto number by position: append at the end, or insert between neighbours (LX 002 < new < LX 003 → LX 002.1)."""
+    q = {"category_id": cat["id"], "major": {"$ne": None}}
+    same = [m for m in await db.marks.find(q, {"_id": 0, "major": 1, "minor": 1, "sort_key": 1, "script_id": 1}).to_list(100000)
+            if m.get("script_id") == script_id and m.get("sort_key", 1e12) < 1e12]
+    after = sorted((m for m in same if m["sort_key"] > key), key=lambda m: m["sort_key"])
+    if not after or key >= 1e12:
+        return await next_number(cat)
+    before = [m for m in same if m["sort_key"] <= key]
+    nxt = after[0]
+    base = max(before, key=lambda m: m["sort_key"])["major"] if before else nxt["major"] - 1
+    step = int(cat.get("step", 1)) or 1
+    taken = {(m["major"], m["minor"]) for m in await db.marks.find({"category_id": cat["id"]}, {"_id": 0, "major": 1, "minor": 1}).to_list(100000)}
+    if base + step < nxt["major"] and (base + step, None) not in taken and before:
+        return base + step, None
+    minor = 1
+    while (base, minor) in taken:
+        minor += 1
+    return max(base, 0), minor
 
 
 async def ensure_unique(cat, major, minor, exclude_id=None):

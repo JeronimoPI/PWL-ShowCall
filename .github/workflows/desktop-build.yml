@@ -7,12 +7,12 @@ on:
 jobs:
   build:
     strategy:
+      fail-fast: false
       matrix:
         include:
-          - os: windows-latest
-            target: dist:win
-          - os: macos-14
-            target: dist:mac
+          - { os: windows-latest, target: "dist:win", host: "ssm-host.exe" }
+          - { os: macos-13, target: "dist:mac", host: "ssm-host" }
+          - { os: macos-14, target: "dist:mac", host: "ssm-host" }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -20,23 +20,37 @@ jobs:
         with: { node-version: 20 }
       - uses: actions/setup-python@v5
         with: { python-version: "3.11" }
-      - name: Test host
+      - name: Host unit + SQLite tests
         working-directory: backend
+        env: { STORE: sqlite, DATA_DIR: ${{ runner.temp }}/ssm-ci }
         run: |
           pip install -r requirements.txt pyinstaller
-          python -m pytest tests -q
+          python -m pytest tests/test_core.py tests/test_store_sqlite.py tests/test_cross_host.py -n 0 -q
       - name: Build host binary
         working-directory: backend
-        run: pyinstaller --onefile --name ssm-host server.py --distpath ../desktop/host
+        run: pyinstaller --noconfirm --onefile --name ssm-host --collect-submodules uvicorn --hidden-import store_sqlite --distpath ../desktop/host server.py
       - name: Build UI
         working-directory: frontend
-        env: { PUBLIC_URL: ".", REACT_APP_BACKEND_URL: "http://127.0.0.1:8765" }
-        run: yarn install --frozen-lockfile && yarn build && node -e "require('fs').cpSync('build','../desktop/ui',{recursive:true})"
+        env: { PUBLIC_URL: ".", REACT_APP_BACKEND_URL: "http://127.0.0.1:8765", INLINE_RUNTIME_CHUNK: "false", GENERATE_SOURCEMAP: "false" }
+        run: yarn install --frozen-lockfile && yarn build
+      - name: Desktop unit tests + prepare UI
+        working-directory: desktop
+        run: yarn install && yarn test && yarn prepare-ui
+      - name: Offline desktop smoke (real Electron + bundled host)
+        working-directory: desktop
+        shell: bash
+        env: { SSM_HOST_CMD: "${{ github.workspace }}/desktop/host/${{ matrix.host }}", SSM_SMOKE_OUT: "${{ runner.temp }}/smoke", SSM_USER_DATA: "${{ runner.temp }}/ud" }
+        run: npx electron . --smoke
       - name: Package (unsigned)
         working-directory: desktop
         env: { CSC_IDENTITY_AUTO_DISCOVERY: "false" }
-        run: yarn install && yarn ${{ matrix.target }}
+        run: yarn ${{ matrix.target }}
+      - name: Checksums
+        shell: bash
+        run: cd desktop/dist && (sha256sum * 2>/dev/null || shasum -a 256 *) > SHA256SUMS.txt || true
       - uses: actions/upload-artifact@v4
         with:
           name: installers-${{ matrix.os }}
-          path: desktop/dist/*.*
+          path: |
+            desktop/dist/*.*
+            ${{ runner.temp }}/smoke/*

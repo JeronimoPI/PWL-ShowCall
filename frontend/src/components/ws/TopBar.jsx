@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Undo2, Redo2, ZoomIn, ZoomOut, Maximize, ExternalLink, Upload, Download, Tags, SlidersHorizontal, Settings2, PanelLeft, PanelRight, PanelBottom, ChevronLeft, AArrowUp, AArrowDown } from "lucide-react";
+import { Undo2, Redo2, ZoomIn, ZoomOut, Maximize, ExternalLink, Upload, Download, Tags, SlidersHorizontal, Settings2, PanelLeft, PanelRight, PanelBottom, ChevronLeft, AArrowUp, AArrowDown, ArrowLeftRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -26,7 +26,7 @@ export function TopBar() {
   const { t, production, history, shown, setPanels } = ws;
   const s = useSettings();
   const [dlg, setDlg] = useState(null);
-  const popOut = () => ws.sid && window.open(`/p/${ws.pid}/s/${ws.sid}?solo=1`, `ssm-${ws.sid}-${Date.now()}`, "width=1100,height=900");
+  const popOut = () => ws.sid && window.open(`${window.location.protocol === "file:" ? window.location.href.split("#")[0] + "#" : ""}/p/${ws.pid}/s/${ws.sid}?solo=1`, `ssm-${ws.sid}-${Date.now()}`, "width=1100,height=900");
   return (
     <header className="flex h-12 shrink-0 items-center gap-2 border-b bg-card/60 px-3 backdrop-blur" data-testid="top-bar">
       <Link to="/" data-testid="back-to-library" className="flex items-center gap-1 text-muted-foreground hover:text-foreground"><ChevronLeft className="h-4 w-4" /><Logo compact /></Link>
@@ -56,6 +56,7 @@ export function TopBar() {
       <IconBtn tip={t("Toggle left panel")} testid="toggle-left" onClick={() => setPanels({ left: !shown.left })}><PanelLeft className={`h-4 w-4 ${shown.left ? "text-primary" : ""}`} /></IconBtn>
       <IconBtn tip={t("Toggle inspector")} testid="toggle-right" onClick={() => setPanels({ right: !shown.right })}><PanelRight className={`h-4 w-4 ${shown.right ? "text-primary" : ""}`} /></IconBtn>
       <IconBtn tip={t("Toggle show bar")} testid="toggle-bar" onClick={() => setPanels({ bar: !shown.bar })}><PanelBottom className={`h-4 w-4 ${shown.bar ? "text-primary" : ""}`} /></IconBtn>
+      <IconBtn tip={t("Swap docked panels")} testid="dock-swap" onClick={() => setPanels({ swap: !shown.swap })}><ArrowLeftRight className={`h-4 w-4 ${shown.swap ? "text-primary" : ""}`} /></IconBtn>
       <IconBtn tip={t("Open script in new window")} testid="popout-btn" onClick={popOut}><ExternalLink className="h-4 w-4" /></IconBtn>
       <IconBtn tip={t("Fullscreen")} testid="fullscreen-btn" onClick={ws.fullscreen}><Maximize className="h-4 w-4" /></IconBtn>
       <div className="mx-1 h-6 w-px bg-border" />

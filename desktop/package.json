@@ -8,8 +8,12 @@
   "private": true,
   "scripts": {
     "start": "electron .",
+    "test": "node --test test/*.test.js",
+    "prepare-ui": "node scripts/prepare-ui.js",
+    "smoke": "electron . --smoke --no-sandbox",
     "dist:win": "electron-builder --win nsis msi portable --x64",
-    "dist:mac": "electron-builder --mac dmg --x64 --arm64"
+    "dist:mac": "electron-builder --mac dmg --x64 --arm64",
+    "dist:linux": "electron-builder --linux dir"
   },
   "devDependencies": {
     "electron": "^33.0.0",
@@ -17,11 +21,45 @@
   },
   "build": {
     "appId": "be.pwl.showscriptmanager",
-    "files": ["main.js", "preload.js", "ui/**"],
-    "extraResources": [{ "from": "host", "to": "host" }],
-    "mac": { "category": "public.app-category.productivity", "icon": "build/icon.icns", "identity": null },
-    "win": { "icon": "build/icon.ico" },
-    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true },
-    "fileAssociations": [{ "ext": ["ssm", "ssmx"], "name": "PWL SSM project" }]
+    "files": [
+      "main.js",
+      "preload.js",
+      "ipc.js",
+      "windowing.js",
+      "ui/**"
+    ],
+    "extraResources": [
+      {
+        "from": "host",
+        "to": "host"
+      }
+    ],
+    "mac": {
+      "category": "public.app-category.productivity",
+      "icon": "build/icon.icns",
+      "identity": null
+    },
+    "win": {
+      "icon": "build/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    },
+    "fileAssociations": [
+      {
+        "ext": [
+          "ssm",
+          "ssmx"
+        ],
+        "name": "PWL SSM project"
+      }
+    ],
+    "linux": {
+      "target": [
+        "dir"
+      ],
+      "category": "Utility"
+    }
   }
 }

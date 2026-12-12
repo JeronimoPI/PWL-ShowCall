@@ -1,6 +1,8 @@
 import csv
+import hashlib
 import io
 import json
+import re
 import zipfile
 import base64
 import os
@@ -18,7 +20,7 @@ from reportlab.platypus import SimpleDocTemplate, Paragraph, Table, TableStyle, 
 from cryptography.fernet import Fernet, InvalidToken
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
-from core import fail, FILES_DIR
+from core import fail, FILES_DIR, SCHEMA_VERSION, MAX_PACKAGE_BYTES
 
 BASE_COLS = ["number", "category", "title", "description", "page", "quote", "external_ref", "locked"]
 
@@ -177,7 +179,7 @@ def _key(password: str, salt: bytes) -> bytes:
 def build_package(snap, include_files=True, password=None):
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
-        z.writestr("project.json", json.dumps({"format": "pwl-ssm", "schema_version": 1, **snap}, ensure_ascii=False, indent=1))
+        z.writestr("project.json", json.dumps({"format": "pwl-ssm", "schema_version": SCHEMA_VERSION, **snap}, ensure_ascii=False, indent=1))
         if include_files:
             shas = {s["sha256"] for s in snap["scripts"]}
             for m in snap.get("marks", []):
@@ -205,6 +207,58 @@ def read_package(data: bytes, password=None):
         except InvalidToken:
             fail("ERR_0x1006")
     z = zipfile.ZipFile(io.BytesIO(data))
-    project = json.loads(z.read("project.json"))
-    files = {n.split("/", 1)[1]: z.read(n) for n in z.namelist() if n.startswith("files/") and n != "files/"}
+    infos = z.infolist()
+    if len(infos) > 20000 or sum(i.file_size for i in infos) > MAX_PACKAGE_BYTES:
+        fail("ERR_0x100E", "package too large")
+    files = {}
+    for info in infos:
+        name = info.filename
+        if name == "files/":
+            continue
+        if name != "project.json" and not re.fullmatch(r"files/[0-9a-f]{64}", name):
+            fail("ERR_0x100E", f"unexpected entry {name[:80]}")
+        if name.startswith("files/"):
+            blob = z.read(info)
+            if hashlib.sha256(blob).hexdigest() != name[6:]:
+                fail("ERR_0x100E", f"hash mismatch {name[6:18]}")
+            files[name[6:]] = blob
+    try:
+        project = json.loads(z.read("project.json"))
+    except (KeyError, ValueError):
+        fail("ERR_0x100E", "project.json missing or invalid")
+    if project.get("format") != "pwl-ssm":
+        fail("ERR_0x100E", "not a PWL SSM package")
+    if int(project.get("schema_version", 0)) > SCHEMA_VERSION:
+        fail("ERR_0x100F", str(project.get("schema_version")))
+    for s in project.get("scripts", []):
+        if s.get("sha256") not in files and not (FILES_DIR / str(s.get("sha256"))).exists():
+            fail("ERR_0x100E", f"missing source file for {s.get('name', '')[:60]}")
     return project, files
+
+
+def annotations_svg(anns, page=1, surface="original", width=800, height=1131):
+    """Vector export of annotations (per layer filter applied by caller); coordinates are the stored normalised values."""
+    out = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}">']
+    ny = width if surface == "inline" else height
+    for a in anns:
+        if a.get("surface") != surface or (surface != "inline" and a.get("page", 1) != page):
+            continue
+        st = {"color": "#00E5FF", "opacity": 1, "width": 3, **(a.get("style") or {})}
+        pts = [(x * width, y * ny) for x, y in a.get("points", [])]
+        if not pts:
+            continue
+        common = f'stroke="{escape(str(st["color"]))}" stroke-width="{float(st["width"])}" fill="none" opacity="{float(st["opacity"])}"'
+        (x0, y0), (x1, y1) = pts[0], pts[-1]
+        tool = a.get("tool")
+        if tool in ("pen", "highlight"):
+            out.append(f'<polyline points="{" ".join(f"{x:.1f},{y:.1f}" for x, y in pts)}" {common}/>')
+        elif tool in ("line", "underline", "arrow"):
+            out.append(f'<line x1="{x0:.1f}" y1="{y0:.1f}" x2="{x1:.1f}" y2="{y1:.1f}" {common}/>')
+        elif tool == "rect":
+            out.append(f'<rect x="{min(x0, x1):.1f}" y="{min(y0, y1):.1f}" width="{abs(x1 - x0):.1f}" height="{abs(y1 - y0):.1f}" {common}/>')
+        elif tool == "ellipse":
+            out.append(f'<ellipse cx="{(x0 + x1) / 2:.1f}" cy="{(y0 + y1) / 2:.1f}" rx="{abs(x1 - x0) / 2:.1f}" ry="{abs(y1 - y0) / 2:.1f}" {common}/>')
+        else:
+            out.append(f'<text x="{x0:.1f}" y="{y0:.1f}" fill="{escape(str(st["color"]))}" font-size="{float(st.get("size", 18))}">{escape(a.get("text", ""))}</text>')
+    out.append("</svg>")
+    return "\n".join(out).encode("utf-8")

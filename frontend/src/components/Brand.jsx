@@ -23,7 +23,7 @@ export const CategoryBadge = ({ cat, label, className = "", testid }) => {
 
 export const Logo = ({ compact = false }) => (
   <div className="flex items-center gap-2.5" data-testid="pwl-logo">
-    <img src="/pwl-icon.svg" alt="PWL" className="h-7 w-auto" />
-    {!compact && <img src="/pwl-wordmark.svg" alt="Painting with Light" className="wordmark h-3.5 w-auto" />}
+    <img src={`${process.env.PUBLIC_URL}/pwl-icon.svg`} alt="PWL" className="h-7 w-auto" />
+    {!compact && <img src={`${process.env.PUBLIC_URL}/pwl-wordmark.svg`} alt="Painting with Light" className="wordmark h-3.5 w-auto" />}
   </div>
 );

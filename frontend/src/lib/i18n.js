@@ -41,6 +41,11 @@ const NL = {
   "Module dependency not satisfied": "Module-afhankelijkheid niet voldaan", "Category still has Marks": "Categorie bevat nog Marks", "Invalid number format": "Ongeldig nummerformaat", "OCR engine not installed": "OCR-engine niet geïnstalleerd",
   "Could not parse import file": "Importbestand kon niet gelezen worden",
   // ui strings
+  "Swap docked panels": "Gedockte panelen wisselen", "conflicts: locked number out of order": "conflicten: vergrendeld nummer buiten volgorde", "conflict": "conflict",
+  "Backups": "Back-ups", "Backup written": "Back-up geschreven", "Backup intact": "Back-up intact", "Backup integrity check failed": "Integriteitscontrole back-up mislukt",
+  "Restored as": "Hersteld als", "Create backup": "Back-up maken", "Verify": "Controleren", "No backups yet.": "Nog geen back-ups.",
+  "A backup is a full project package (sources, Marks, annotations) written to the local data folder with a SHA-256 check. Restoring creates a new production; nothing is overwritten.": "Een back-up is een volledig projectpakket (bronnen, Marks, annotaties) in de lokale datamap, met SHA-256-controle. Herstellen maakt een nieuwe productie; er wordt niets overschreven.",
+  "Revision conflict: the Mark was changed elsewhere": "Revisieconflict: de Mark is elders gewijzigd", "Unsafe or corrupt package": "Onveilig of beschadigd pakket", "Package schema is newer than this app": "Pakketschema is nieuwer dan deze app",
   "A restore point is created before committing. The whole import can be undone in one step.": "Vóór het doorvoeren wordt een herstelpunt gemaakt. De hele import kan in één stap ongedaan worden.",
   "Action": "Actie", "Active category": "Actieve categorie", "Add category": "Categorie toevoegen", "Add field": "Veld toevoegen", "Add new only (skip conflicts)": "Alleen nieuwe toevoegen (conflicten overslaan)",
   "All scripts": "Alle scripts", "Annotation": "Annotatie", "Annotation layers": "Annotatielagen", "Apply": "Toepassen", "Apply field template": "Veldsjabloon toepassen", "Archive": "Archiveren", "Archived": "Gearchiveerd",

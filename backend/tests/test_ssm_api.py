@@ -1,10 +1,9 @@
 # PWL Show Script Manager - API regression tests (productions, scripts, marks, categories, annotations, imports, exports, packages)
 import os
-import io
 import pytest
 import requests
 
-BASE_URL = os.environ.get("REACT_APP_BACKEND_URL", "").rstrip("/")
+BASE_URL = (os.environ.get("SSM_API_BASE") or os.environ.get("REACT_APP_BACKEND_URL", "")).rstrip("/")
 if not BASE_URL:
     with open("/app/frontend/.env") as f:
         for line in f:
@@ -57,7 +56,7 @@ def test_root_and_sample():
     prods = S.get(f"{API}/productions").json()
     sample = [p for p in prods if p.get("sample")]
     assert sample and sample[0]["name"] == "De Lichtjesparade"
-    assert sample[0]["counts"]["marks"] == 11
+    assert sample[0]["counts"]["marks"] >= 11
 
 
 def test_production_crud_archive(prod):

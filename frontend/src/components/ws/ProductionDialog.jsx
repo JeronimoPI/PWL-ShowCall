@@ -15,6 +15,32 @@ const MODULES = [["scripts", []], ["annotations", []], ["data_import", []], ["ad
 const join = (a) => (a || []).join(", ");
 const split = (s) => s.split(",").map((x) => x.trim()).filter(Boolean);
 
+function Backups({ ws, t }) {
+  const [rows, setRows] = useState([]);
+  const load = () => http.get(`/productions/${ws.pid}/backups`).then((r) => setRows(r.data));
+  useEffect(() => { load(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const make = async () => { try { await http.post(`/productions/${ws.pid}/backups`); load(); toast.success(t("Backup written")); } catch (e) { notifyError(e, t); } };
+  const verify = async (b) => { const r = await http.post(`/backups/${b.id}/verify`); r.data.ok ? toast.success(t("Backup intact")) : toast.error(`ERR_0x100E · ${t("Backup integrity check failed")}`); };
+  const restore = async (b) => { try { const r = await http.post(`/backups/${b.id}/restore`); toast.success(`${t("Restored as")} ${r.data.name}`); } catch (e) { notifyError(e, t); } };
+  return (
+    <div className="space-y-3" data-testid="backups">
+      <p className="text-xs text-muted-foreground">{t("A backup is a full project package (sources, Marks, annotations) written to the local data folder with a SHA-256 check. Restoring creates a new production; nothing is overwritten.")}</p>
+      <Button size="sm" data-testid="backup-create" onClick={make}>{t("Create backup")}</Button>
+      <div className="max-h-[40vh] overflow-auto">
+        {rows.map((b) => (
+          <div key={b.id} className="flex items-center gap-3 border-b py-2 text-sm" data-testid={`backup-${b.id}`}>
+            <span className="font-mono text-xs text-muted-foreground">{new Date(b.at).toLocaleString()}</span>
+            <span className="flex-1 truncate font-mono text-xs">{b.file} · {(b.size / 1024).toFixed(0)} KB</span>
+            <Button size="sm" variant="outline" data-testid={`backup-verify-${b.id}`} onClick={() => verify(b)}>{t("Verify")}</Button>
+            <Button size="sm" variant="outline" data-testid={`backup-restore-${b.id}`} onClick={() => restore(b)}><RotateCcw className="h-3.5 w-3.5" /></Button>
+          </div>
+        ))}
+        {rows.length === 0 && <p className="text-sm text-muted-foreground">{t("No backups yet.")}</p>}
+      </div>
+    </div>
+  );
+}
+
 export function ProductionDialog({ open, onOpenChange }) {
   const ws = useWs();
   const { t } = ws;
@@ -50,6 +76,7 @@ export function ProductionDialog({ open, onOpenChange }) {
             <TabsTrigger value="meta" data-testid="prod-tab-meta">{t("Details")}</TabsTrigger>
             <TabsTrigger value="modules" data-testid="prod-tab-modules">{t("Modules")}</TabsTrigger>
             <TabsTrigger value="restore" data-testid="prod-tab-restore">{t("Restore points")}</TabsTrigger>
+            <TabsTrigger value="backups" data-testid="prod-tab-backups">{t("Backups")}</TabsTrigger>
             <TabsTrigger value="audit" data-testid="prod-tab-audit">{t("Audit trail")}</TabsTrigger>
           </TabsList>
           <TabsContent value="meta" className="space-y-3">
@@ -85,6 +112,7 @@ export function ProductionDialog({ open, onOpenChange }) {
               {rps.length === 0 && <p className="text-sm text-muted-foreground">{t("No restore points yet.")}</p>}
             </div>
           </TabsContent>
+          <TabsContent value="backups"><Backups ws={ws} t={t} /></TabsContent>
           <TabsContent value="audit">
             <div className="max-h-[50vh] overflow-auto font-mono text-xs" data-testid="audit-list">
               {audit.map((a) => (
