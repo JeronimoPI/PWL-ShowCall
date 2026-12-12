@@ -1,5 +1,10 @@
 # Schema migration & rollback plan
 
+- Desktop store: SQLite `project.db` (WAL). `schema_migrations(version, applied_at)`; migration v1 = collection tables + production index. Migrations run in one transaction at host start; a DB newer than the app stops the host with ERR_0x100F (no downgrade writes).
+- Preview store (MongoDB) and desktop store expose the same API and pass the same test suite; moving between them is done with project packages, not by copying database files.
+- Previous accepted data is preserved: existing preview records gain `revision` lazily (missing = 1); text anchors gain `prefix/suffix` only on create/move. No destructive migration was needed.
+- Backups: `POST /api/productions/{id}/backups` writes a full package atomically into `DATA_DIR/backups/<production>/`, recorded with SHA-256; verify re-hashes and opens the package; restore always creates a new production.
+
 - `schema_version` (currently **1**) is written into every project package (`project.json`).
 - Collections: productions, categories, scripts, marks, annotations, imports, restore_points, templates, audit.
 - Additive changes only within a major version; readers ignore unknown fields (`extra="ignore"` style).

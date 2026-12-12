@@ -214,3 +214,21 @@ def test_t17_failed_import_leaves_nothing(prod, cats):
         pytest.skip("host started without SSM_TEST_HOOKS=1")
     assert code(r) == "ERR_0x100C"
     assert len(S.get(f"{API}/productions/{prod['id']}/marks").json()) == n0
+
+
+def test_t02_locked_high_number_first_is_conflict(prod, cats, txt):
+    fs = cats["FS"]
+    first = mark(prod, txt, fs, 0, number="9").json()
+    S.patch(f"{API}/marks/{first['id']}", json={"locked": True})
+    for b in (1, 2, 3):
+        mark(prod, txt, fs, b, number=str(b + 20))
+    pv = S.post(f"{API}/categories/{fs['id']}/renumber/preview", json={"start": 1, "step": 1, "script_id": txt["id"]}).json()
+    assert pv["conflicts"] == 1 and next(x for x in pv["changes"] if x["locked"])["conflict"]
+
+
+def test_restore_respects_expected_revision(prod, cats, txt):
+    m = mark(prod, txt, cats["CUR"], 0).json()
+    m2 = S.patch(f"{API}/marks/{m['id']}", json={"title": "a"}).json()
+    S.patch(f"{API}/marks/{m['id']}", json={"title": "b"})
+    r = S.post(f"{API}/marks/restore", json={**m, "revision": m2["revision"]}, params={"expected_revision": m2["revision"]})
+    assert r.status_code == 409 and code(r) == "ERR_0x100D"

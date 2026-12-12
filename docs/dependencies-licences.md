@@ -16,6 +16,8 @@
 | @fontsource IBM Plex Sans, JetBrains Mono, Source Serif 4 | bundled fonts | OFL-1.1 | yes |
 | Electron, electron-builder | desktop shell | MIT | yes |
 | Tesseract (planned, optional) | OCR | Apache-2.0 | yes |
-| MongoDB server (preview only) | store | SSPL | **not to be bundled** — see B-01 |
+| MongoDB server (browser preview only) | preview store | SSPL | not bundled — desktop uses SQLite |
+| SQLite (Python stdlib) | desktop store | public domain | yes |
+| PyInstaller (build tool) | host binary | GPL-2.0 with bootloader exception | yes (bundled apps may be closed source) |
 
 PWL logo and wordmark: © Painting with Light, taken from pwl.be; replace with official brand files when supplied.

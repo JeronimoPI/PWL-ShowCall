@@ -41,7 +41,7 @@ const NL = {
   "Module dependency not satisfied": "Module-afhankelijkheid niet voldaan", "Category still has Marks": "Categorie bevat nog Marks", "Invalid number format": "Ongeldig nummerformaat", "OCR engine not installed": "OCR-engine niet geïnstalleerd",
   "Could not parse import file": "Importbestand kon niet gelezen worden",
   // ui strings
-  "Swap docked panels": "Gedockte panelen wisselen", "conflicts: locked number out of order": "conflicten: vergrendeld nummer buiten volgorde", "conflict": "conflict",
+  "Swap docked panels": "Gedockte panelen wisselen", "conflicts: locked number out of order": "conflict(en): vergrendeld nummer buiten volgorde", "Restore": "Herstellen", "conflict": "conflict",
   "Backups": "Back-ups", "Backup written": "Back-up geschreven", "Backup intact": "Back-up intact", "Backup integrity check failed": "Integriteitscontrole back-up mislukt",
   "Restored as": "Hersteld als", "Create backup": "Back-up maken", "Verify": "Controleren", "No backups yet.": "Nog geen back-ups.",
   "A backup is a full project package (sources, Marks, annotations) written to the local data folder with a SHA-256 check. Restoring creates a new production; nothing is overwritten.": "Een back-up is een volledig projectpakket (bronnen, Marks, annotaties) in de lokale datamap, met SHA-256-controle. Herstellen maakt een nieuwe productie; er wordt niets overschreven.",
@@ -90,7 +90,7 @@ const NL = {
   "Role": "Rol", "Rotation": "Rotatie", "Run periods": "Speelperiodes", "Sample": "Voorbeeld", "Save": "Opslaan", "Save as template": "Opslaan als sjabloon", "Save current layout": "Huidige indeling opslaan",
   "Save preset": "Preset opslaan", "Saved": "Opgeslagen", "Saved as template": "Opgeslagen als sjabloon", "Scale": "Schaal", "Scope": "Bereik", "Script": "Script", "Script font size": "Lettergrootte script",
   "Scripts & plans": "Scripts & plannen", "Search text and Marks…": "Zoek in tekst en Marks…",
-  "Select a Mark or annotation to edit it. Pick a category on the left, then select text or click a spot in the script.": "Selecteer een Mark of annotatie om te bewerken. Kies links een categorie en selecteer tekst of klik op een plek in het script.",
+  "Select a Mark or annotation to edit it. Pick a category in the categories panel, then select text or click a spot in the script.": "Selecteer een Mark of annotatie om te bewerken. Kies een categorie in het categoriepaneel en selecteer tekst of klik op een plek in het script.",
   "Select text or click a spot to place": "Selecteer tekst of klik op een plek om te plaatsen:", "Settings": "Instellingen", "Shared": "Gedeeld", "Shortcuts": "Sneltoetsen", "Show/hide": "Tonen/verbergen",
   "Smaller text": "Kleinere tekst", "Source": "Bron", "Standalone · offline": "Standalone · offline", "Start": "Start", "Start number": "Startnummer", "Step": "Stap", "Table of contents": "Inhoudsopgave",
   "Template": "Sjabloon", "Text": "Tekst", "Text size": "Tekstgrootte", "Theme": "Thema", "Thickness": "Dikte", "Title": "Titel", "Toggle inspector": "Inspector tonen/verbergen", "Toggle left panel": "Linkerpaneel tonen/verbergen",

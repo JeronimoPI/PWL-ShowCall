@@ -24,6 +24,16 @@ PWL designers/programmers (LX, video, audio, SFX, motion, deco), stage managers/
 - Tests: 27 backend pytest (unit + API) passing; E2E run iteration_1 all flows working.
 
 ## Known blockers / partial
+- B-01 resolved (2026-12-12): desktop uses SQLite WAL store + PyInstaller host; packaged Linux smoke passes.
+- B-02: OCR engine not bundled. B-03: Windows/macOS CI build not yet run (needs GitHub repo). B-04: signing certificates from PWL.
+- Inline annotations drift on font-size reflow; individual panels cannot yet float as separate OS windows.
+
+## Gate 1 "Core" iteration (2026-12-12)
+- Specs 01–04 stored in docs/spec. SQLite WAL desktop store with migrations (STORE=sqlite), atomic file writes, Mark revision + expected_revision (no silent overwrite, per-Mark edit queue in UI), anchor quote/prefix/suffix, automatic insert numbering (LX 002.1), renumber conflict detection, transactional import, hidden categories excluded from export, per-layer annotation export (JSON/SVG), hardened packages (traversal/hash/schema), local backups (create/verify/restore), dock swap.
+- Desktop: secure IPC allowlist + validation, sandbox/contextIsolation, offline network guard, CSP UI bundle, keychain IPC, monitor recovery, smoke mode; real Electron smoke + packaged Linux app smoke pass.
+- Tests: preview 48 passed/1 skipped; SQLite host 38 passed; desktop node tests 4 passed.
+
+## Known blockers (historic)
 - B-01: desktop installer needs local store (SQLite port) — preview uses MongoDB.
 - B-02: OCR engine not bundled.
 - Installers not executed/signed; panel pop-out & monitor recovery only in desktop shell; inline annotations drift on font-size reflow.

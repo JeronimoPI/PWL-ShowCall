@@ -506,6 +506,10 @@ async def renumber_plan(cid: str, body: RenumberIn):
         out.append({"mark_id": m["id"], "old": m["display"], "new": fmt_number(c, n, None), "locked": False, "title": m.get("title", ""), "major": n, "minor": None, "conflict": False})
         last = (n, 0)
         n += body.step
+    seq = [(p["major"] or 0, p["minor"] or 0) for p in out]
+    for i, p in enumerate(out):
+        if p["locked"]:
+            p["conflict"] = any(x >= seq[i] for x in seq[:i]) or any(x <= seq[i] for x in seq[i + 1:])
     return c, out
 
 
@@ -561,13 +565,15 @@ async def create_mark(body: MarkIn):
 
 
 @api.post("/marks/restore")
-async def restore_mark(mark: dict):
+async def restore_mark(mark: dict, expected_revision: Optional[int] = None):
     mark.pop("_id", None)
     if not all(k in mark for k in ("id", "production_id", "category_id")):
         fail("ERR_0x100C", "mark snapshot incomplete")
     cat = await get_or_404("categories", mark["category_id"])
     await ensure_unique(cat, mark.get("major"), mark.get("minor"), mark["id"])
     cur = await db.marks.find_one({"id": mark["id"]}, {"_id": 0, "revision": 1})
+    if expected_revision is not None and cur and cur.get("revision", 1) != expected_revision:
+        fail("ERR_0x100D", f"r{cur.get('revision', 1)}")
     mark["revision"] = max(int((cur or {}).get("revision", 0)), int(mark.get("revision", 0))) + 1
     await db.marks.replace_one({"id": mark["id"]}, mark, upsert=True)
     await audit(mark["production_id"], "restore", "mark", mark["id"], mark.get("display"))

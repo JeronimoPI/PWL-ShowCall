@@ -170,7 +170,7 @@ function EmptyInspector() {
   return (
     <div className="p-5 text-sm text-muted-foreground" data-testid="inspector-empty">
       <p className="eyebrow mb-3">{t("Inspector")}</p>
-      <p>{t("Select a Mark or annotation to edit it. Pick a category on the left, then select text or click a spot in the script.")}</p>
+      <p>{t("Select a Mark or annotation to edit it. Pick a category in the categories panel, then select text or click a spot in the script.")}</p>
       <p className="eyebrow mb-2 mt-8"><Keyboard className="mr-1 inline h-3 w-3" />{t("Shortcuts")}</p>
       <div className="space-y-1">{rows.map(([k, l]) => <div key={k} className="flex justify-between"><span>{t(l)}</span><kbd className="rounded-sm border px-1.5 font-mono text-[11px]">{s.shortcuts[k]}</kbd></div>)}</div>
     </div>

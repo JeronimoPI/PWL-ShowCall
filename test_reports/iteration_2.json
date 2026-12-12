@@ -1,0 +1,43 @@
+{
+  "summary": "Frontend-only test of gate-1 Core on the preview URL, done in TEST_ copies (a full duplicate of the sample plus a new production created in the library with sample_script.pdf). Regression: all passed. Library, workspace with 12 pills, placing a Mark, inspector title/number edits that survive a reload, undo/redo, rect annotation, CSV import (preview showed 2 new + 1 conflict, commit, undo), PDF export preview (200 application/pdf) and nl->en switch all worked. New features that pass: insert numbering (LX 001/002/003 on blocks 1,2,4, then block 3 -> LX 002.1), backups (create, verify toast 'Back-up intact', restore creates 'TEST_... (back-up ...)' in the library), dock swap (moves both ways and survives a reload), and the two-tab revision conflict (ERR_0x100D toast, the 409 stops the overwrite, marks reload). Three real bugs: (1) quick edits to two fields of one Mark in one tab cause a false ERR_0x100D and the second edit is lost; (2) the Export UI always sends an explicit category list that includes hidden categories, so hidden categories are exported; (3) renumber conflict detection misses a locked mark with a high number placed before unlocked marks.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/categories/{id}/renumber/preview", "issue": "renumber_plan (server.py ~L489-509) only marks a conflict when a locked number <= the previous number. A locked high number followed by unlocked marks is not flagged. Example: locked LX 009 at position 1, then unlocked marks become LX 001, 002, 003, giving the order 9,1,2,3 with conflicts=0. The unlocked counter 'n' also does not continue past the locked number."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Workspace.useOps.updateMark + Inspector TextCommit", "issue": "False revision conflict within one tab. updateMark sends expected_revision from the stale selectedMark (m.revision); refresh() after the PATCH is not awaited and d.marks is not updated from the PATCH response. Repro: select a Mark, type a title, click Description and type, click another field (blur). Result: PATCH 200 then PATCH 409, toast 'ERR_0x100D ... LX 001 r2'. The server kept title=TEST_fast1 but description=''. The textarea still shows the lost text, so the user thinks it was saved. This happens with normal fast tabbing between inspector fields.", "selector": "[data-testid=inspector-title], [data-testid=inspector-description]", "priority": "HIGH"}
+    ],
+    "integration_issues": [
+      {"flow": "Export hidden category", "issue": "ExportDialog line 38 starts cats with ALL ws.cats ids (hidden ones too), and params() always sends categories=... for every format except pdf-full. The backend's 'no explicit selection -> skip hidden' rule therefore never runs from the UI. Verified: SND set to Visible=off and saved; the UI JSON export still contained SND marks. Calling the API with no categories param correctly left SND out. Also, cats is only set when it is empty, so categories added later are never preselected.", "affected_selectors": ["[data-testid=export-cat-SND]", "[data-testid=export-run-btn]"]}
+    ],
+    "design_issues": [
+      {"screen": "Workspace with docks swapped", "issues": ["Inspector empty-state text still says 'Kies links een categorie' (choose a category on the left) when the categories panel is on the right", "toggle-left/toggle-right tooltips ('Toggle left panel'/'Toggle inspector') no longer match the panels after a swap"]},
+      {"screen": "Categories > Renumber", "issues": ["Dutch plural: '1 conflicten' should be '1 conflict'"]},
+      {"screen": "Production dialog > Back-ups", "issues": ["Restore button is icon-only with no tooltip/aria-label", "Restore success toast has no action to open the restored production"]},
+      {"screen": "Inspector position for point-placed marks", "issues": ["Shows p1 · '▏' (empty quote) for marks placed by click"]}
+    ]
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Fix updateMark revision handling: after a PATCH, merge the returned mark (with its new revision) into d.marks right away (setMarks), or keep a per-mark latest-revision ref, or queue updates per mark, so edits in one tab do not conflict with each other",
+    "ExportDialog: start the category selection with visible categories only (c.visible !== false), or leave out the categories param when the user has not changed the selection; re-sync when ws.cats changes",
+    "renumber_plan: flag a conflict when the next assigned number is <= the last locked number (or keep numbering after the locked number) so 9,1,2,3 is reported",
+    "Backups.verify: wrap in try/catch (an API error currently gives an unhandled rejection with no toast)",
+    "Minor: swapped-dock wording, '1 conflicten' plural, aria-label on the backup restore button"
+  ],
+  "critical_code_review_comments": [
+    "Workspace.jsx updateMark undo (restoreMark(m)) and redo bypass the revision check, so undo in a stale tab can silently overwrite another tab's edit, which goes against the 'no silent overwrite' goal",
+    "ProductionDialog Backups.verify has no try/catch; load() errors are not handled either",
+    "ExportDialog cats state starts only once (if !cats.length) and goes stale when categories are added or deleted"
+  ],
+  "updated_files": ["/app/test_reports/iteration_2.json"],
+  "success_rate": {"backend": "not tested (frontend only requested)", "frontend": "~80% (12/15 checks passed; failures: rapid-edit false conflict, hidden-category export from UI, renumber missed-conflict case)"},
+  "seed_data_creation": "Created TEST_Regress_T1 (full duplicate of the sample), TEST_Insert_T1 (API), TEST_InsertUI_T1 (library UI) and its restored backup copy. All 4 deleted by id afterwards. The sample 'De Lichtjesparade' was not touched.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "UI defaults to Dutch. Point-place a mark: click tool-mark, then click on '[data-testid=inline-view] p[data-block-id]' nth(i). Inspector fields commit on blur/Enter. Repro for the rapid-edit conflict: click inspector-title, type, click inspector-description, type, click inspector-external-ref, then check the PATCH statuses. Export: uncheck export-format-pdf-discipline, check export-format-json, use expect_download on export-run-btn. Two-tab conflict test works with page.context.new_page() and no bring_to_front (the window focus event reloads marks). Backup restore creates '<name> (back-up <ts>)'; delete it afterwards.",
+  "rca of the issue": "Rapid-edit conflict: Workspace.jsx L71-79 sends expected_revision: m.revision, where m is selectedMark taken from d.marks; d.marks only updates after the async refresh() GET, so a second commit inside that window sends the old revision and the server returns 409 (server.py L581-583). Hidden export: ExportDialog L38 + L43 always send an explicit category list that includes hidden categories, so server.py L831 always takes the explicit-selection branch."
+}

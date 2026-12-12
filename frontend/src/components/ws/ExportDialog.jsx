@@ -35,7 +35,7 @@ export function ExportDialog({ open, onOpenChange }) {
   const [cats, setCats] = useState([]);
   const [o, setO] = useState({ script_id: NONE, pages: "", title: "", header: "", footer: "", version: "v1", bw: false, toc: true, legend: true, size: "A4", orientation: "portrait", width_mm: 210, height_mm: 297, password: "" });
   const [previewUrl, setPreviewUrl] = useState(null);
-  useEffect(() => { if (open && !cats.length) setCats(ws.cats.map((c) => c.id)); }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (open) setCats(ws.cats.filter((c) => c.visible !== false).map((c) => c.id)); }, [open, ws.cats]);
   useEffect(() => () => previewUrl && URL.revokeObjectURL(previewUrl), [previewUrl]);
   const params = (key) => {
     const f = FORMATS.find((x) => x[0] === key)[2];

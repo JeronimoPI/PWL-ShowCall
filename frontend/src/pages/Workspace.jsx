@@ -54,7 +54,15 @@ function useOps(d, ctx, history, t) {
   }, [history, t, d]);
 
   const refresh = useCallback(() => { d.loadMarks(); d.loadAnns(); }, [d]);
-  const restoreMark = async (m) => { await http.post("/marks/restore", m); refresh(); };
+  const revs = useRef({});
+  const queue = useRef({});
+  const remember = (m) => { revs.current[m.id] = m; d.setMarks((ms) => ms.map((x) => (x.id === m.id ? m : x))); return m; };
+  const restoreMark = async (m, expected) => {
+    const r = await http.post("/marks/restore", m, { params: expected ? { expected_revision: expected } : {} });
+    remember(r.data);
+    refresh();
+    return r.data;
+  };
   const restoreAnn = async (a) => { await http.post("/annotations/restore", a); refresh(); };
 
   return useMemo(() => ({
@@ -70,12 +78,19 @@ function useOps(d, ctx, history, t) {
     },
     updateMark: async (m, patch) => {
       let next;
-      return act(t("Edit Mark"), async () => {
-        if (next) { await restoreMark(next); return next; }
-        next = (await http.patch(`/marks/${m.id}`, { ...patch, expected_revision: m.revision })).data;
+      let base = m;
+      // Serialise edits per Mark so a second quick edit waits for the first revision (no false ERR_0x100D).
+      const prev = queue.current[m.id] || Promise.resolve();
+      const run = prev.catch(() => null).then(() => act(t("Edit Mark"), async () => {
+        if (next) { next = await restoreMark(next, revs.current[m.id]?.revision); return next; }
+        const known = revs.current[m.id];
+        base = known && known.revision >= (m.revision || 1) ? known : m;
+        next = remember((await http.patch(`/marks/${m.id}`, { ...patch, expected_revision: base.revision || 1 })).data);
         refresh();
         return next;
-      }, () => restoreMark(m));
+      }, async () => { await restoreMark(base, revs.current[m.id]?.revision); }));
+      queue.current[m.id] = run;
+      return run;
     },
     deleteMark: async (m) => act(t("Delete Mark"), async () => { await http.delete(`/marks/${m.id}`); refresh(); }, () => restoreMark(m)),
     copyMark: async (m, anchor) => {
