@@ -13,6 +13,8 @@
     "smoke": "electron . --smoke --no-sandbox",
     "dist:win": "electron-builder --win nsis msi portable --x64",
     "dist:mac": "electron-builder --mac dmg --x64 --arm64",
+    "dist:mac:arm64": "electron-builder --mac dmg --arm64",
+    "dist:mac:x64": "electron-builder --mac dmg --x64",
     "dist:linux": "electron-builder --linux dir"
   },
   "devDependencies": {

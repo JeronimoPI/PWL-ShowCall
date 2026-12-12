@@ -1,4 +1,4 @@
-# Traceability matrix — gates 1 "Core", 2 "Collaboration", 3 "Production" (F01–F23, acceptance T01–T23)
+# Traceability matrix — gates 1 "Core", 2 "Collaboration", 3 "Production", 4 "Live" (F01–F23, acceptance T01–T23)
 
 Legend: **implemented** · **partial** · **blocked** · **planned**. Tests: `backend/tests/*` (pytest), `desktop/test/*` (node:test), `desktop main.js --smoke` (real Electron), testing-agent reports `/app/test_reports/iteration_*.json`.
 
@@ -17,6 +17,12 @@ Legend: **implemented** · **partial** · **blocked** · **planned**. Tests: `ba
 | T22 (basis) | Install on both OS, migration/backup | **partial** | Linux packaged app smoke passed; Windows/macOS via CI workflow (not run here); schema_migrations + backups |
 | T23 (basis) | NL/EN/FR/DE, stable codes | **partial** | NL/EN complete, FR/DE keys prepared (fallback EN), ERR_0x10xx stable |
 | Offline cross-platform smoke | — | **implemented on Linux**, CI for win/mac | `docs/evidence/smoke.json`, `smoke-packaged-linux.json`, screenshots |
+
+## Gate-4 acceptance cases (2026-12-12)
+| Test | Requirement | Status | Evidence |
+|------|-------------|--------|----------|
+| T07 | STANDBY, GO, receipt and execution as separate steps; recall is explicit; practice session kept apart; show lock works | **implemented** | `test_live.py::test_t07_standby_go_ack_complete_separately` (GO refused without STANDBY, per-operator acks, monotone seq/elapsed, UTC), `test_t07_multi_mark_skip_and_all_or_nothing`, `test_t07_recall_is_explicit_with_new_event` (ERR_0x1042 without confirm, new invocation + event), `test_t07_practice_separate_and_show_lock` (one rehearsal/show at a time ERR_0x1044, practice never touches the show, Mark edit/delete 423 ERR_0x1040, script show lock, lifted at end, practice report flagged), `test_t07_snapshot_keeps_revision_and_timer_separate`; UI iteration_6 |
+| T08 | Mock adapter receives exactly one action; network loss and reconnect cause no replay; unknown delivery is visible | **implemented** (mock + loopback; real hardware pending) | `test_t08_mock_adapter_receives_exactly_one_action` (same operation_id → `replayed`, second GO refused, inbox = 1), `test_t08_disconnect_and_reconnect_never_replay` (disconnect → failed, reconnect → inbox empty, only an explicit recall + GO sends again), `test_t08_unknown_delivery_visible_and_verified`, `test_t08_stale_reconnect_action_rejected` (ERR_0x1043, outbox refuses live), `test_t08_disarmed_blocked_and_global_block`, `test_t08_no_safety_critical_output`, `test_t08_operator_device_can_ack_but_not_go`, `test_crash_during_delayed_send_becomes_unknown_not_replayed` (SQLite host killed mid-send → unknown, disarmed, no authority, nothing delivered after restart, show lock kept), `test_protocol_osc_and_udp_loopback`, `test_protocol_tcp_and_http_loopback`; UI iteration_6 |
 
 ## Gate-3 acceptance cases (2026-12-12)
 | Test | Requirement | Status | Evidence |
@@ -50,11 +56,13 @@ Legend: **implemented** · **partial** · **blocked** · **planned**. Tests: `ba
 | F03 | Standalone + LAN host without internet, live changes (events + WS), offline outbox, conflict check, audit with actor/device/operation, reconnect, no GO replay | implemented (LAN); online host → planned (same contracts, gate 6) |
 | F04 | Reusable roles per production, per-category actions (read/create/update/delete/approve/number/categories/scripts/export/admin), personal allow/deny overrides, server enforcement, deny by default | implemented; central role library across productions → planned |
 | F05 | All source versions with author/date/description, one active + drafts, side-by-side diff, text matching + Mark transfer, review, orphan list, discipline report, release, rollback, show lock | implemented; annotation geometry transfer (flagged for review only) → planned |
-| F15 | Browser/PWA client (/m), LAN/online, QR pairing, script/cue modes, edit per rights, device profile + status + battery, visual/audio/vibrate tests, cache + reconnect, browser limits shown | implemented; checklist mode → gate 3 (F13); showcalling on mobile → gate 4 |
+| F15 | Browser/PWA client (/m), LAN/online, QR pairing, script/cue modes, edit per rights, device profile + status + battery, visual/audio/vibrate tests, cache + reconnect, browser limits shown | implemented; checklist mode (gate 3) and Live operator mode (gate 4) implemented |
 | F21 | Accountless standalone, local accounts (Argon2id), QR pairing with single-use expiring codes, guest devices, revocation, LAN TLS with local CA, LAN-only binding, audit incl. denials, export right, encrypted packages, OS keychain IPC | partial: at-rest DB encryption + key recovery, 2FA, screen lock, watermarks, GDPR retention → planned |
 | F22 | Modules + deps, unsigned build pipeline, migrations, backups | partial (signing/notarisation needs PWL certificates) |
 | F23 | NL/EN, FR/DE prepared, stable codes, PWL branding | partial |
 | F12 | Acts/scenes/numbers/parts tree, running order with reorder, category tracks, drag retime, relative/absolute time, start/end, timecode field, planned/measured/average, show comparison (runs), export | implemented; timecode chase/sync from external clocks → gate 4 |
 | F13 | Notes on text/Mark/scene/project, threads, mentions, private/shared, attachments (ids), assignment, deadlines, priority, custom statuses, approval, pre/post-show recurring checklists per session, dashboard/inbox, audit, archive, export | implemented; OS/push notifications → gate 5 (dashboard + inbox are the notification surface) |
 | F18 | Nested groups across categories, master/sub, parallel/sequential, delay, dependencies, variants, optional/disable, duplicate, templates (plan), graph, confirmations, cycle detection, communication-only overrides | implemented; bulk edit of group members across groups → planned |
-| F07, F08, F14, F20 | — | planned (gates 4–6) |
+| F07 | Rehearsal/show/practice modes (edit = no session), passive reading, individual (operator) and central (caller) progress, STANDBY/GO/receipt/execution apart, multiple Marks, skip, explicit recall, follow position + optional autoscroll, showtimer, deviations, session log, report, show lock, GO = communication | implemented; keyboard GO shortcuts and a second-monitor caller view → planned |
+| F08 | Devices with IP/port, mappings per Mark/category, multiple actions, delay, feedback (mock/TCP/HTTP), logging, simulation, enable per device/mapping(Mark/category)/show (arm) + global block; mock, OSC, UDP, TCP, HTTP adapters | partial: OSC/UDP/TCP/HTTP validated on loopback only; MIDI/MSC, Art-Net/sACN, LTC/MTC, RS-232, WebSocket, Companion/Stream Deck and inbound triggers → after the hardware trial |
+| F14, F20 | — | planned (gates 5–6) |

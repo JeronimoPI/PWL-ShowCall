@@ -52,6 +52,15 @@ ERRORS = {
     "ERR_0x1033": (422, "Individual confirmation required"),
     "ERR_0x1034": (409, "Section has sub-sections"),
     "ERR_0x1035": (409, "A checklist run already exists for this session"),
+    "ERR_0x1040": (423, "Edits are locked while a show session is running"),
+    "ERR_0x1041": (409, "Invalid show state transition"),
+    "ERR_0x1042": (422, "Explicit confirmation required"),
+    "ERR_0x1043": (409, "Stale live action rejected, never replayed"),
+    "ERR_0x1044": (409, "Another rehearsal or show session is already running"),
+    "ERR_0x1045": (422, "Safety-critical output is not allowed"),
+    "ERR_0x1046": (422, "Invalid output device or action"),
+    "ERR_0x1047": (409, "Session is not running"),
+    "ERR_0x1048": (501, "Protocol not available until hardware validation"),
 }
 SCHEMA_VERSION = 1
 MAX_PACKAGE_BYTES = 2 * 1024 ** 3
@@ -230,7 +239,16 @@ async def snapshot(pid) -> dict:
 
 
 # Gate 3 production-planning collections (F12/F13/F18). Private notes never leave the host in snapshots/packages.
-PLAN_COLLS = ("sections", "timings", "runs", "tasks", "checklists", "checklist_runs", "groups", "dependencies", "variants")
+PLAN_COLLS = ("sections", "timings", "runs", "tasks", "checklists", "checklist_runs", "groups", "dependencies", "variants", "output_devices", "output_maps")
+# Gate 4 session history: stays on the host (reports are the export), removed with the production.
+LIVE_COLLS = ("sessions", "session_marks", "show_events", "dispatches", "live_ops")
+
+
+async def ensure_editable(pid):
+    """Show lock (F07): no Mark/script edits while a show-mode session runs."""
+    p = await db.productions.find_one({"id": pid}, {"_id": 0, "live_lock": 1})
+    if p and p.get("live_lock"):
+        fail("ERR_0x1040")
 
 
 async def create_restore_point(pid, label, auto=True):

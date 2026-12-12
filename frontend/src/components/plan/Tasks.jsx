@@ -6,7 +6,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { http } from "@/lib/api";
-import { markLabel } from "./util";
+import { markLabel, fmtDate } from "./util";
+import { DateField } from "./DateField";
 
 const PRI = { low: "text-muted-foreground", normal: "", high: "text-[hsl(var(--gold))]", critical: "text-destructive font-semibold" };
 const Sel = ({ value, onChange, items, testid, w = "w-36", ph }) => (
@@ -33,7 +34,7 @@ function Detail({ task, t, err, users, statuses, onChange }) {
         <div className="flex flex-wrap items-center gap-2">
           <Sel value={task.status} onChange={(v) => patch({ status: v })} items={statuses.map((s) => [s, t(`status.${s}`)])} testid="task-status-select" />
           <Sel value={task.assignee_id || "none"} onChange={(v) => patch({ assignee_id: v === "none" ? null : v })} items={[["none", t("Unassigned")], ...users.map((u) => [u.id, u.name])]} testid="task-assignee-select" w="w-44" />
-          <Input type="date" defaultValue={task.due?.slice(0, 10) || ""} className="h-8 w-40 text-xs" data-testid="task-due-input" onBlur={(e) => e.target.value !== (task.due || "").slice(0, 10) && patch({ due: e.target.value || null })} />
+          <DateField value={task.due} testid="task-due-input" onChange={(v) => v !== (task.due ? task.due.slice(0, 10) : null) && patch({ due: v })} />
           {task.approval_required && (task.approved_by
             ? <span className="text-xs text-emerald-400" data-testid="task-approved">{t("Approved by")} {task.approved_by}</span>
             : <Button size="sm" variant="outline" className="h-8 text-xs" data-testid="task-approve-btn" onClick={() => http.post(`/tasks/${task.id}/approve`).then(onChange).catch(err)}><CheckCheck className="mr-1 h-3.5 w-3.5" />{t("Approve")}</Button>)}
@@ -94,7 +95,7 @@ export function Tasks({ pid, t, err, marks, sections, users }) {
           <div className="flex flex-wrap items-center gap-2 text-xs">
             {f.kind === "task" && <>
               <Sel value={f.assignee_id} onChange={(v) => setF({ ...f, assignee_id: v })} items={[["none", t("Unassigned")], ...users.map((u) => [u.id, u.name])]} testid="task-new-assignee" w="w-40" />
-              <Input type="date" className="h-8 w-40 text-xs" value={f.due} onChange={(e) => setF({ ...f, due: e.target.value })} data-testid="task-new-due" />
+              <DateField value={f.due} onChange={(v) => setF({ ...f, due: v || "" })} testid="task-new-due" />
               <Sel value={f.priority} onChange={(v) => setF({ ...f, priority: v })} items={["low", "normal", "high", "critical"].map((p) => [p, t(`priority.${p}`)])} testid="task-priority-select" w="w-28" />
               <label className="flex items-center gap-1.5"><Switch checked={f.approval_required} onCheckedChange={(v) => setF({ ...f, approval_required: v })} data-testid="task-approval-switch" />{t("Needs approval")}</label>
             </>}
@@ -111,7 +112,7 @@ export function Tasks({ pid, t, err, marks, sections, users }) {
               <span className="w-12 font-mono text-[10px] uppercase text-muted-foreground">{t(x.kind)}</span>
               <span className={`min-w-0 flex-1 truncate ${PRI[x.priority]}`}>{x.visibility === "private" && <Lock className="mr-1 inline h-3 w-3" />}{x.title}</span>
               {x.kind === "task" && <span className="rounded bg-secondary px-1.5 font-mono text-[10px]">{t(`status.${x.status}`)}</span>}
-              {x.due && <span className={`font-mono text-[11px] ${dash?.overdue.includes(x.id) ? "text-destructive" : "text-muted-foreground"}`}>{x.due.slice(0, 10)}</span>}
+              {x.due && <span className={`font-mono text-[11px] ${dash?.overdue.includes(x.id) ? "text-destructive" : "text-muted-foreground"}`}>{fmtDate(x.due)}</span>}
               {x.replies?.length > 0 && <span className="text-[11px] text-muted-foreground"><MessageSquare className="inline h-3 w-3" /> {x.replies.length}</span>}
             </button>
           ))}

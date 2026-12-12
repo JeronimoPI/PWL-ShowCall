@@ -16,3 +16,5 @@ export const parseMs = (v) => {
 export const localDate = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 
 export const markLabel = (m) => `${m.display}${m.title ? ` · ${m.title}` : ""}`;
+
+export const fmtDate = (iso) => (iso ? String(iso).slice(0, 10).split("-").reverse().join("-") : "");

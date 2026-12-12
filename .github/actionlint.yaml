@@ -1,0 +1,4 @@
+self-hosted-runner:
+  # GitHub-hosted label newer than actionlint 1.7.7 (Intel macOS 15 image, available until Aug 2027)
+  labels:
+    - macos-15-intel

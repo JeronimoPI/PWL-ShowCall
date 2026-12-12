@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { http } from "@/lib/api";
 
-export const ACTIONS = ["read", "create", "update", "delete", "approve", "number", "manage_categories", "manage_scripts", "export", "admin"];
+export const ACTIONS = ["read", "create", "update", "delete", "approve", "number", "manage_categories", "manage_scripts", "export", "admin", "call"];
 const CAT_ACTIONS = ACTIONS.slice(0, 6);
 
 export function RolesTab({ t, pid, roles, load, err, cats }) {

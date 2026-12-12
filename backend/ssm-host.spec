@@ -1,9 +1,10 @@
 # -*- mode: python ; coding: utf-8 -*-
 from PyInstaller.utils.hooks import collect_submodules
 
-hiddenimports = ['store_sqlite', 'collab', 'versions', 'authz', 'lan_tls', 'production']
+hiddenimports = ['store_sqlite', 'collab', 'versions', 'authz', 'lan_tls', 'production', 'showlive', 'adapters']
 hiddenimports += collect_submodules('uvicorn')
 hiddenimports += collect_submodules('argon2')
+hiddenimports += collect_submodules('httpx')
 
 
 a = Analysis(

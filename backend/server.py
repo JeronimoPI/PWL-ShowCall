@@ -28,7 +28,8 @@ from authz import resolve_principal, guard, guard_member, readable_categories, i
 import collab
 import versions
 import production
-from core import PLAN_COLLS
+import showlive
+from core import PLAN_COLLS, LIVE_COLLS, ensure_editable
 
 INDEXES = {
     "productions": [IndexModel([("id", ASCENDING)], unique=True), IndexModel([("updated_at", DESCENDING)])],
@@ -46,6 +47,11 @@ INDEXES = {
     "devices": [IndexModel([("token_hash", ASCENDING)]), IndexModel([("user_id", ASCENDING)])],
     "memberships": [IndexModel([("production_id", ASCENDING), ("user_id", ASCENDING)], unique=True)],
     "script_versions": [IndexModel([("script_id", ASCENDING), ("version", DESCENDING)])],
+    "sessions": [IndexModel([("id", ASCENDING)], unique=True), IndexModel([("production_id", ASCENDING), ("started_at", DESCENDING)])],
+    "session_marks": [IndexModel([("session_id", ASCENDING), ("order", ASCENDING)])],
+    "show_events": [IndexModel([("session_id", ASCENDING), ("seq", ASCENDING)], unique=True)],
+    "dispatches": [IndexModel([("id", ASCENDING)], unique=True), IndexModel([("session_id", ASCENDING)])],
+    "live_ops": [IndexModel([("session_id", ASCENDING), ("operation_id", ASCENDING)], unique=True)],
 }
 
 app = FastAPI(title="PWL Show Script Manager host API")
@@ -244,9 +250,11 @@ async def clone_production(snap: dict, name: str, mode: str, files: dict = None,
 def remap_plan(d, nid, pid, mode):
     """Copy a planning document into a cloned production with every reference re-pointed to the new ids."""
     d = {**d, "id": nid(d["id"]), "production_id": pid}
-    for k in ("parent_id", "section_id", "mark_id", "from_mark_id", "to_mark_id", "category_id", "checklist_id", "master_mark_id", "target_id"):
+    for k in ("parent_id", "section_id", "mark_id", "from_mark_id", "to_mark_id", "category_id", "checklist_id", "master_mark_id", "target_id", "device_id"):
         if d.get(k):
             d[k] = nid(d[k])
+    if "protocol" in d:  # imported/cloned output devices always arrive disabled (no surprise output on another network)
+        d.update(enabled=False, disconnected=False)
     if mode != "full":
         d.update(script_id=None, block_id=None) if "block_id" in d else None
         if "items" in d:
@@ -333,7 +341,7 @@ async def patch_production(pid: str, body: ProductionPatch):
 @api.delete("/productions/{pid}")
 async def delete_production(pid: str):
     await get_or_404("productions", pid)
-    for coll in ("categories", "scripts", "marks", "annotations", "imports", "restore_points", "audit") + PLAN_COLLS:
+    for coll in ("categories", "scripts", "marks", "annotations", "imports", "restore_points", "audit") + PLAN_COLLS + LIVE_COLLS:
         await db[coll].delete_many({"production_id": pid})
     await db.productions.delete_one({"id": pid})
     return {"ok": True}
@@ -377,6 +385,7 @@ async def restore_rp(rid: str):
     if not rp:
         fail("ERR_0x1001", rid)
     pid = rp["production_id"]
+    await ensure_editable(pid)
     await create_restore_point(pid, "Automatisch: vóór herstel")
     data = rp["data"]
     for coll in ("categories", "scripts", "marks", "annotations") + PLAN_COLLS:
@@ -588,6 +597,7 @@ async def renumber_preview(cid: str, body: RenumberIn):
 @api.post("/categories/{cid}/renumber/apply")
 async def renumber_apply(cid: str, body: RenumberIn):
     c, plan = await renumber_plan(cid, body)
+    await ensure_editable(c["production_id"])
     await create_restore_point(c["production_id"], f"Automatisch: vóór hernummeren {c['prefix']}")
     ids = [p["mark_id"] for p in plan if not p["locked"]]
     await db.marks.update_many({"id": {"$in": ids}}, {"$set": {"major": None, "minor": None}})
@@ -615,6 +625,7 @@ async def create_mark(body: MarkIn):
     cat = await get_or_404("categories", body.category_id)
     if cat["production_id"] != body.production_id:
         fail("ERR_0x1001", "category")
+    await ensure_editable(body.production_id)
     await guard(body.production_id, "create", cat["id"])
     if body.number:
         await guard(body.production_id, "number", cat["id"])
@@ -649,6 +660,7 @@ async def restore_mark(mark: dict, expected_revision: Optional[int] = None):
     cur_full = await db.marks.find_one({"id": mark["id"]}, {"_id": 0})
     if cur_full and cur_full["production_id"] != mark["production_id"]:
         fail("ERR_0x1001", mark["id"])
+    await ensure_editable(mark["production_id"])
     await guard(mark["production_id"], "update" if cur_full else "create", cat["id"])
     if cur_full and cur_full["category_id"] != cat["id"]:
         await guard(mark["production_id"], "delete", cur_full["category_id"])
@@ -665,6 +677,7 @@ async def restore_mark(mark: dict, expected_revision: Optional[int] = None):
 @api.patch("/marks/{mid}")
 async def patch_mark(mid: str, body: MarkPatch):
     m = await get_or_404("marks", mid)
+    await ensure_editable(m["production_id"])
     await guard(m["production_id"], "update", m["category_id"])
     upd = body.model_dump(exclude_none=True)
     if "number" in upd or "locked" in upd:
@@ -720,6 +733,7 @@ async def copy_mark(mid: str, anchor: Optional[dict] = None):
 @api.delete("/marks/{mid}")
 async def delete_mark(mid: str, expected_revision: Optional[int] = None):
     m = await get_or_404("marks", mid)
+    await ensure_editable(m["production_id"])
     await guard(m["production_id"], "delete", m["category_id"])
     if expected_revision is not None and expected_revision != m.get("revision", 1):
         fail("ERR_0x100D", f"{m['display']} r{m.get('revision', 1)}")
@@ -950,6 +964,7 @@ async def import_preview(body: ImportIn):
 @api.post("/imports/commit")
 async def import_commit(body: ImportIn):
     await guard(body.production_id, "create")
+    await ensure_editable(body.production_id)
     await module_on(body.production_id, "data_import")
     if body.adapter != "generic":
         await module_on(body.production_id, "adapters")
@@ -1166,6 +1181,7 @@ app.include_router(api)
 app.include_router(collab.router)
 app.include_router(versions.router)
 app.include_router(production.router)
+app.include_router(showlive.router)
 
 if os.environ.get("UI_DIR"):
     # LAN host also serves the UI/PWA so tablets load it from the host itself (no internet). Same-origin API via meta tag.
@@ -1198,6 +1214,11 @@ async def startup():
     await ensure_indexes()
     await seed_sample()
     await production.seed_plan()
+    await showlive.recover()
+    # Migration (gate 4): admin roles get the new 'call' right (showcalling).
+    for r in await db.roles.find({"key": "admin"}, {"_id": 0}).to_list(10000):
+        if "call" not in r.get("grants", {}).get("*", []):
+            await db.roles.update_one({"id": r["id"]}, {"$set": {"grants": {**r["grants"], "*": r["grants"].get("*", []) + ["call"]}}})
     # Migration (gate 2): every Mark carries a revision so optimistic checks never get skipped (T03).
     async for m in db.marks.find({}, {"_id": 0, "id": 1, "revision": 1}):
         if not m.get("revision"):

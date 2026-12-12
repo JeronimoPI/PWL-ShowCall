@@ -7,7 +7,7 @@ from fastapi import HTTPException
 from starlette.requests import HTTPConnection
 from core import db, now, new_id, PRINCIPAL
 
-ACTIONS = ["read", "create", "update", "delete", "approve", "number", "manage_categories", "manage_scripts", "export", "admin"]
+ACTIONS = ["read", "create", "update", "delete", "approve", "number", "manage_categories", "manage_scripts", "export", "admin", "call"]
 CATEGORY_ACTIONS = ["read", "create", "update", "delete", "approve", "number"]
 OWNER = {"kind": "owner", "user_id": "local-owner", "device_id": None, "name": "local"}
 LOOPBACK = {"127.0.0.1", "::1", "localhost", "testclient"}
@@ -28,6 +28,8 @@ DEVICE_ROUTES = {
     "put_checklist", "list_checklist_runs", "start_checklist_run", "check_item", "list_groups", "create_group", "put_group", "duplicate_group",
     "delete_group", "confirm_group", "group_state", "list_dependencies", "create_dependency", "delete_dependency", "override_dependency",
     "list_variants", "create_variant", "put_variant", "graph", "plan_export", "list_plan_templates",
+    # gate 4 (operators on tablets; device/mapping configuration stays on the desktop owner)
+    "list_sessions", "get_session_view", "session_events", "session_action", "session_report", "list_protocols",
 }
 
 

@@ -1,8 +1,8 @@
-# PWL Show Script Manager — gate 3 "Production" review build
+# PWL Show Script Manager — gate 4 "Live" review build
 
 Offline-first desktop tool by Painting with Light (PWL) to import show scripts, place cue **Marks**, annotate, number, import cue lists and export production documents. Source files are never modified; Marks and annotations are stored separately and anchored (block + offsets + quote/prefix/suffix, or page + normalised x/y).
 
-Status: **gate 3 review build (gates 1–2 accepted) — do not advance to gate 4 without PWL approval.** Requirement status: `docs/traceability.md`. Specs: `docs/spec/01–04.md`.
+Status: **gate 4 review build (gates 1–3 accepted) — do not advance to gate 5 without PWL approval.** Requirement status: `docs/traceability.md`. Specs: `docs/spec/01–04.md`.
 
 ## Layout
 ```
@@ -14,13 +14,15 @@ backend/            Host API (FastAPI). STORE=sqlite (desktop, ADR-0006) or STOR
   collab.py         users, roles, members, devices, QR pairing, events + WebSocket, LAN info (ADR-0009/0010)
   versions.py       script versions, Mark matching, review, release, rollback, show lock (ADR-0011)
   production.py     running order, timing, runs, notes/tasks, checklists, groups, dependencies, variants, plan templates/exports (ADR-0012)
+  showlive.py       show sessions, state machine, showtimer, operator feedback, dispatch, devices/mappings, reports (ADR-0013)
+  adapters.py       adapter SDK: mock, OSC, UDP, TCP, HTTP (connect/disconnect/validate/send/receive/health/simulate)
   lan_tls.py        LAN host: local CA + server cert, explicit interface bind, TLS + loopback listeners
-  tests/            test_core, test_store_sqlite, test_acceptance (gate 1), test_collab (T03 T04 T05 T15 T21), test_lan_tls, test_cross_host, test_ssm_api
+  tests/            test_core, test_store_sqlite, test_acceptance (gate 1), test_collab (T03 T04 T05 T15 T21), test_production (T12 T13 T18), test_live (T07 T08, disconnect, duplicate, crash), test_lan_tls, test_cross_host, test_ssm_api
 frontend/           React UI (PDF.js worker + fonts bundled → no network); /m = mobile PWA (sw.js, manifest, IndexedDB outbox)
 desktop/            Electron shell: main.js, preload.js, ipc.js (validated IPC), windowing.js, scripts/prepare-ui.js, test/
-.github/workflows/  desktop-build.yml — Windows x64, macOS x64 + arm64: tests, host binary, UI, Electron smoke, unsigned installers, checksums
+.github/workflows/  desktop-build.yml — Windows x64 (windows-latest), macOS arm64 (macos-15) and macOS x64 (macos-15-intel): tests, native host binary, UI, Electron smoke, unsigned installers, checksums
 scripts/            build-and-smoke.sh — host binary, UI, desktop tests, dev/packaged/LAN Electron smokes → docs/evidence
-docs/               ADRs 0001–0012, risk register, migration plan, test plan + results, spikes, licences, traceability, evidence/
+docs/               ADRs 0001–0013, risk register, migration plan, test plan + results, spikes, licences, traceability, evidence/
 ```
 
 ## Reproduce
@@ -30,12 +32,13 @@ cd backend && pip install -r requirements.txt
 python -m pytest tests/test_core.py tests/test_store_sqlite.py tests/test_cross_host.py -n 0 -q
 # 2. API/acceptance suite against a desktop (SQLite) host
 STORE=sqlite OWNER_ACCESS=loopback DATA_DIR=/tmp/ssm CORS_ORIGINS='*' SSM_TEST_HOOKS=1 python server.py --port 8790 &
-SSM_API_BASE=http://127.0.0.1:8790 python -m pytest tests/test_acceptance.py tests/test_collab.py tests/test_production.py tests/test_ssm_api.py -q
+SSM_API_BASE=http://127.0.0.1:8790 python -m pytest tests/test_acceptance.py tests/test_collab.py tests/test_production.py tests/test_live.py tests/test_ssm_api.py -q
 python -m pytest tests/test_lan_tls.py -q          # LAN TLS host on this machine's interface IP
 # 3. host binary
 pip install pyinstaller
 pyinstaller --clean --noconfirm --onefile --name ssm-host --collect-submodules uvicorn --collect-submodules argon2 --hidden-import store_sqlite \
-  --hidden-import collab --hidden-import versions --hidden-import authz --hidden-import lan_tls --hidden-import production --distpath ../desktop/host server.py
+  --hidden-import collab --hidden-import versions --hidden-import authz --hidden-import lan_tls --hidden-import production --hidden-import showlive --hidden-import adapters --collect-submodules httpx \
+  --distpath ../desktop/host server.py
 # 4. desktop UI bundle (strict CSP, no external scripts)
 cd ../frontend && PUBLIC_URL=. REACT_APP_BACKEND_URL=http://127.0.0.1:8765 INLINE_RUNTIME_CHUNK=false GENERATE_SOURCEMAP=false yarn build
 cd ../desktop && yarn install && yarn test && yarn prepare-ui
@@ -43,11 +46,22 @@ cd ../desktop && yarn install && yarn test && yarn prepare-ui
 SSM_HOST_CMD=$PWD/host/ssm-host SSM_SMOKE_OUT=/tmp/smoke npx electron . --smoke      # writes smoke.json + screenshots
 # 6. installers (unsigned)
 yarn dist:win   # NSIS EXE + MSI + portable     (on Windows)
-yarn dist:mac   # DMG x64 + arm64               (on macOS)
+yarn dist:mac:arm64   # DMG arm64 (on Apple silicon; CI runner macos-15)
+yarn dist:mac:x64     # DMG x64   (on Intel;         CI runner macos-15-intel) — the host binary is native, so build each arch on its own runner
 npx electron-builder --linux dir -c.electronDist=node_modules/electron/dist   # local packaged smoke
 # all of 3–6 (Linux) in one go, evidence → docs/evidence/g2-*.json
 Xvfb :99 & scripts/build-and-smoke.sh
 ```
+
+## Live showcalling (gate 4)
+Workspace → **Live** (`/p/<id>/live`).
+- **Starting a session.** Pick rehearsal, show (locks Mark edits and the active script version) or practice (simulation only, separate record), plus an optional variant.
+- **Caller tab.** STANDBY, GO, Done, Skip, Failed and an explicit Recall (with confirmation) act on the selected Marks, or on the follow position if nothing is selected. Separate from these are the showtimer (start/pause/reset), the session clock, manual timecode, the session log and unknown deliveries.
+- **Operator tab** (also the tablet **Live** tab at `/m`). Each operator records receipt and execution with their position.
+- **Outputs tab.** Mock/OSC/UDP/TCP/HTTP devices and actions per Mark or category, with delay, simulation and connect/disconnect. Nothing is sent until outputs are **armed** for the session with confirmation. "Block all outputs" stops every session at once. Motion, SFX and safety categories never get an output.
+- **Report tab.** JSON or CSV.
+
+Real protocols are tested against local receivers only. Validate every device on site before a show.
 
 ## Production planning (gate 3)
 Workspace → **Planning** (`/p/<id>/plan`). The tabs are Running order, Timeline, Notes & tasks, Checklists, and Groups & dependencies. Exports are in the header (CSV; the API also offers `fmt=json|xlsx`). Tablets get a Checklist mode at `/m`.
@@ -70,4 +84,8 @@ Data location (desktop): `<userData>/data/project.db` (+ `-wal`), `<userData>/da
 `schema_migrations` in SQLite, `schema_version` in every package; newer data is refused (ERR_0x100F). Automatic restore points before import/renumber/script removal/restore; local backups with SHA-256 verify and restore-as-new-production. See `docs/migration-plan.md`.
 
 ## Live safety
-There are no cue outputs yet; the show bar shows "Outputs disarmed" (ADR-0005). The offline outbox accepts only Mark edits. GO and show actions are refused (ERR_0x1024), so nothing live can be queued or replayed after a reconnect.
+GO is communication, not a machine command (ADR-0005, ADR-0013).
+- **Disarmed by default.** Outputs are disarmed until armed per session, and are disarmed again on every host restart.
+- **One send per GO.** Each explicit GO sends each mapped action at most once. Nothing is retried, queued or replayed after a reconnect.
+- **Unconfirmed sends.** A send without confirmation is shown as **unknown**, and the operator verifies it externally.
+- **Never queued offline.** The offline outbox accepts only Mark edits. Live actions are refused there (ERR_0x1024), and stale live actions are refused too (ERR_0x1043).

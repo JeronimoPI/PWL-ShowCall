@@ -9,29 +9,54 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # macOS: macos-15 = Apple silicon (arm64), macos-15-intel = Intel (x64). The bundled host binary is built natively
+        # per runner, so each runner packages only its own architecture (never a DMG with a host of the wrong arch).
         include:
-          - { os: windows-latest, target: "dist:win", host: "ssm-host.exe" }
-          - { os: macos-13, target: "dist:mac", host: "ssm-host" }
-          - { os: macos-14, target: "dist:mac", host: "ssm-host" }
+          - os: windows-latest
+            target: "dist:win"
+            host: "ssm-host.exe"
+            arch: x64
+          - os: macos-15
+            target: "dist:mac:arm64"
+            host: "ssm-host"
+            arch: arm64
+          - os: macos-15-intel
+            target: "dist:mac:x64"
+            host: "ssm-host"
+            arch: x64
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with: { node-version: 20 }
+        with:
+          node-version: 20
       - uses: actions/setup-python@v5
-        with: { python-version: "3.11" }
+        with:
+          python-version: "3.11"
+      - name: Check runner architecture
+        shell: bash
+        run: |
+          python -c "import platform; m = platform.machine().lower(); print('runner arch', m); assert (m in ('arm64', 'aarch64')) == ('${{ matrix.arch }}' == 'arm64'), m"
       - name: Host unit + SQLite tests
         working-directory: backend
-        env: { STORE: sqlite, OWNER_ACCESS: loopback, DATA_DIR: ${{ runner.temp }}/ssm-ci }
+        env:
+          STORE: sqlite
+          OWNER_ACCESS: loopback
+          DATA_DIR: ${{ runner.temp }}/ssm-ci
+          SSM_API_BASE: "http://127.0.0.1:9"
         run: |
           pip install -r requirements.txt pyinstaller
-          python -m pytest tests/test_core.py tests/test_store_sqlite.py tests/test_cross_host.py -n 0 -q
+          python -m pytest tests/test_core.py tests/test_store_sqlite.py tests/test_cross_host.py tests/test_live.py::test_crash_during_delayed_send_becomes_unknown_not_replayed -n 0 -q
       - name: Build host binary
         working-directory: backend
-        run: pyinstaller --clean --noconfirm --onefile --name ssm-host --collect-submodules uvicorn --collect-submodules argon2 --hidden-import store_sqlite --hidden-import collab --hidden-import versions --hidden-import authz --hidden-import lan_tls --hidden-import production --distpath ../desktop/host server.py
+        run: pyinstaller --clean --noconfirm --onefile --name ssm-host --collect-submodules uvicorn --collect-submodules argon2 --hidden-import store_sqlite --hidden-import collab --hidden-import versions --hidden-import authz --hidden-import lan_tls --hidden-import production --hidden-import showlive --hidden-import adapters --collect-submodules httpx --distpath ../desktop/host server.py
       - name: Build UI
         working-directory: frontend
-        env: { PUBLIC_URL: ".", REACT_APP_BACKEND_URL: "http://127.0.0.1:8765", INLINE_RUNTIME_CHUNK: "false", GENERATE_SOURCEMAP: "false" }
+        env:
+          PUBLIC_URL: "."
+          REACT_APP_BACKEND_URL: "http://127.0.0.1:8765"
+          INLINE_RUNTIME_CHUNK: "false"
+          GENERATE_SOURCEMAP: "false"
         run: yarn install --frozen-lockfile && yarn build
       - name: Desktop unit tests + prepare UI
         working-directory: desktop
@@ -39,18 +64,22 @@ jobs:
       - name: Offline desktop smoke (real Electron + bundled host)
         working-directory: desktop
         shell: bash
-        env: { SSM_HOST_CMD: "${{ github.workspace }}/desktop/host/${{ matrix.host }}", SSM_SMOKE_OUT: "${{ runner.temp }}/smoke", SSM_USER_DATA: "${{ runner.temp }}/ud" }
+        env:
+          SSM_HOST_CMD: ${{ github.workspace }}/desktop/host/${{ matrix.host }}
+          SSM_SMOKE_OUT: ${{ runner.temp }}/smoke
+          SSM_USER_DATA: ${{ runner.temp }}/ud
         run: npx electron . --smoke
       - name: Package (unsigned)
         working-directory: desktop
-        env: { CSC_IDENTITY_AUTO_DISCOVERY: "false" }
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
         run: yarn ${{ matrix.target }}
       - name: Checksums
         shell: bash
-        run: cd desktop/dist && (sha256sum * 2>/dev/null || shasum -a 256 *) > SHA256SUMS.txt || true
+        run: cd desktop/dist && (sha256sum *.* 2>/dev/null || shasum -a 256 *.*) > SHA256SUMS.txt || true
       - uses: actions/upload-artifact@v4
         with:
-          name: installers-${{ matrix.os }}
+          name: installers-${{ matrix.os }}-${{ matrix.arch }}
           path: |
             desktop/dist/*.*
             ${{ runner.temp }}/smoke/*
