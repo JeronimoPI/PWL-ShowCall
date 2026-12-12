@@ -1,0 +1,27 @@
+{
+  "name": "pwl-show-script-manager",
+  "productName": "PWL Show Script Manager",
+  "version": "0.1.0",
+  "description": "PWL Show Script Manager desktop shell",
+  "author": "Painting with Light",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dist:win": "electron-builder --win nsis msi portable --x64",
+    "dist:mac": "electron-builder --mac dmg --x64 --arm64"
+  },
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "be.pwl.showscriptmanager",
+    "files": ["main.js", "preload.js", "ui/**"],
+    "extraResources": [{ "from": "host", "to": "host" }],
+    "mac": { "category": "public.app-category.productivity", "icon": "build/icon.icns", "identity": null },
+    "win": { "icon": "build/icon.ico" },
+    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true },
+    "fileAssociations": [{ "ext": ["ssm", "ssmx"], "name": "PWL SSM project" }]
+  }
+}

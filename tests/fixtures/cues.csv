@@ -1,0 +1,4 @@
+Cue,Name,Fade,Dept
+LX 50,Imported A,2,LX
+LX 1,Dup existing,1,LX
+SND 9,Sound cue,,SND

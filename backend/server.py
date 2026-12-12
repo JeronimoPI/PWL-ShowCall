@@ -1,116 +1,876 @@
-import asyncio
-from contextlib import suppress
-from fastapi import FastAPI, APIRouter, Query
-from dotenv import load_dotenv
-from starlette.middleware.cors import CORSMiddleware
-from motor.motor_asyncio import AsyncIOMotorClient
-from pymongo import ASCENDING, DESCENDING, IndexModel
-import os
+import hashlib
+import json
 import logging
-from pathlib import Path
-from pydantic import BaseModel, Field, ConfigDict
-from typing import List
-import uuid
-from datetime import datetime, timezone
+import os
+from contextlib import suppress
+from typing import Optional
+from fastapi import FastAPI, APIRouter, UploadFile, File, Form, Query
+from fastapi.responses import Response, FileResponse
+from pydantic import BaseModel, Field
+from pymongo import ASCENDING, DESCENDING, IndexModel
+from starlette.middleware.cors import CORSMiddleware
 
+from core import (db, client, FILES_DIR, fail, now, new_id, get_or_404, audit, parse_number, fmt_number, sort_key,
+                  blocks_index_for, ensure_unique, next_number, apply_fields, production_counts, snapshot,
+                  create_restore_point, MODULE_DEPS, DEFAULT_MODULES, ERRORS)
+from templates import FIELD_TEMPLATES
+from extract import detect, extract, ocr_available
+import exporters as ex
+import local_store
+import importers as im
+from seed import seed_sample, make_categories
 
-ROOT_DIR = Path(__file__).parent
-load_dotenv(ROOT_DIR / '.env')
-
-# MongoDB connection
-mongo_url = os.environ['MONGO_URL']
-client = AsyncIOMotorClient(mongo_url)
-db = client[os.environ['DB_NAME']]
-
-# One entry per collection: every field a route filters, sorts or dedupes on. Add the index in the same edit as the query.
-INDEXES: dict[str, list[IndexModel]] = {
-    "status_checks": [
-        IndexModel([("id", ASCENDING)], name="id", unique=True),
-        IndexModel([("timestamp", DESCENDING)], name="timestamp_desc"),
-    ],
+INDEXES = {
+    "productions": [IndexModel([("id", ASCENDING)], unique=True), IndexModel([("updated_at", DESCENDING)])],
+    "scripts": [IndexModel([("id", ASCENDING)], unique=True), IndexModel([("production_id", ASCENDING)])],
+    "categories": [IndexModel([("id", ASCENDING)], unique=True), IndexModel([("production_id", ASCENDING), ("order", ASCENDING)])],
+    "marks": [IndexModel([("id", ASCENDING)], unique=True), IndexModel([("production_id", ASCENDING), ("sort_key", ASCENDING)]),
+              IndexModel([("category_id", ASCENDING), ("major", DESCENDING)]), IndexModel([("script_id", ASCENDING)])],
+    "annotations": [IndexModel([("id", ASCENDING)], unique=True), IndexModel([("script_id", ASCENDING)])],
+    "imports": [IndexModel([("id", ASCENDING)], unique=True), IndexModel([("production_id", ASCENDING), ("at", DESCENDING)])],
+    "audit": [IndexModel([("production_id", ASCENDING), ("at", DESCENDING)])],
+    "restore_points": [IndexModel([("id", ASCENDING)], unique=True), IndexModel([("production_id", ASCENDING), ("at", DESCENDING)])],
+    "templates": [IndexModel([("id", ASCENDING)], unique=True)],
 }
 
-
-async def ensure_indexes() -> None:
-    for collection, models in INDEXES.items():
-        for model in models:  # one at a time so a bad spec skips only itself
-            try:
-                await db[collection].create_indexes([model])
-            except Exception as exc:  # never block boot on an index; the log line names what to fix
-                logging.getLogger(__name__).error("ensure_indexes(%s.%s): %s", collection, model.document["name"], exc)
-
-# Create the main app without a prefix
-app = FastAPI()
-
-# Create a router with the /api prefix
-api_router = APIRouter(prefix="/api")
+app = FastAPI(title="PWL Show Script Manager host API")
+api = APIRouter(prefix="/api")
+log = logging.getLogger("ssm")
 
 
-# Define Models
-class StatusCheck(BaseModel):
-    model_config = ConfigDict(extra="ignore")  # Ignore MongoDB's _id field
-    
-    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    client_name: str
-    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+# ---------- models ----------
+class ProductionIn(BaseModel):
+    name: str
+    description: str = ""
+    venues: list[str] = []
+    run_periods: list[str] = []
+    variants: list[str] = []
+    template_id: Optional[str] = None
 
-class StatusCheckCreate(BaseModel):
-    client_name: str
 
-# Add your routes to the router instead of directly to app
-@api_router.get("/")
+class ProductionPatch(BaseModel):
+    name: Optional[str] = None
+    description: Optional[str] = None
+    venues: Optional[list[str]] = None
+    run_periods: Optional[list[str]] = None
+    variants: Optional[list[str]] = None
+    archived: Optional[bool] = None
+    modules: Optional[dict[str, bool]] = None
+
+
+class DuplicateIn(BaseModel):
+    mode: str = "structure"
+    name: Optional[str] = None
+
+
+class CategoryIn(BaseModel):
+    name: str
+    prefix: str
+    color: str = "#94A3B8"
+    icon: str = "Tag"
+    display: str = "inline"
+    visible: bool = True
+    numbering: str = "auto"
+    start: int = 1
+    step: int = 1
+    padding: int = 3
+    template: Optional[str] = None
+    fields: Optional[list[dict]] = None
+
+
+class CategoryPatch(BaseModel):
+    name: Optional[str] = None
+    prefix: Optional[str] = None
+    color: Optional[str] = None
+    icon: Optional[str] = None
+    display: Optional[str] = None
+    visible: Optional[bool] = None
+    numbering: Optional[str] = None
+    start: Optional[int] = None
+    step: Optional[int] = None
+    padding: Optional[int] = None
+    order: Optional[int] = None
+    fields: Optional[list[dict]] = None
+
+
+class RenumberIn(BaseModel):
+    start: int = 1
+    step: int = 1
+    script_id: Optional[str] = None
+
+
+class MarkIn(BaseModel):
+    production_id: str
+    script_id: Optional[str] = None
+    category_id: str
+    anchor: dict = Field(default_factory=lambda: {"type": "unplaced"})
+    number: Optional[str] = None
+    title: str = ""
+    description: str = ""
+    fields: dict = {}
+    locked: bool = False
+    external_ref: str = ""
+    display_mode: str = ""
+
+
+class MarkPatch(BaseModel):
+    category_id: Optional[str] = None
+    anchor: Optional[dict] = None
+    number: Optional[str] = None
+    title: Optional[str] = None
+    description: Optional[str] = None
+    fields: Optional[dict] = None
+    locked: Optional[bool] = None
+    external_ref: Optional[str] = None
+    display_mode: Optional[str] = None
+
+
+class AnnotationIn(BaseModel):
+    production_id: str
+    script_id: str
+    surface: str = "inline"
+    page: int = 1
+    tool: str
+    points: list[list[float]] = []
+    text: str = ""
+    style: dict = {}
+    layer: str = "personal"
+    category_id: Optional[str] = None
+    mark_id: Optional[str] = None
+    group_id: Optional[str] = None
+    symbol: Optional[str] = None
+
+
+class AnnotationPatch(BaseModel):
+    points: Optional[list[list[float]]] = None
+    text: Optional[str] = None
+    style: Optional[dict] = None
+    layer: Optional[str] = None
+    category_id: Optional[str] = None
+    mark_id: Optional[str] = None
+    group_id: Optional[str] = None
+
+
+class ImportIn(BaseModel):
+    production_id: str
+    script_id: Optional[str] = None
+    rows: list[dict]
+    mapping: dict
+    default_category_id: Optional[str] = None
+    mode: str = "create"
+    update_fields: list[str] = []
+    source_name: str = "import"
+    adapter: str = "generic"
+
+
+class TemplateIn(BaseModel):
+    name: str
+    kind: str = "production"
+    source_production_id: Optional[str] = None
+    source_category_id: Optional[str] = None
+
+
+class RestorePointIn(BaseModel):
+    label: str = "Handmatig herstelpunt"
+
+
+# ---------- helpers ----------
+async def module_on(pid, key):
+    p = await get_or_404("productions", pid)
+    if not p.get("modules", DEFAULT_MODULES).get(key, True):
+        fail("ERR_0x1007", key)
+    return p
+
+
+async def touch(pid):
+    await db.productions.update_one({"id": pid}, {"$set": {"updated_at": now()}})
+
+
+async def save_file(data: bytes) -> str:
+    return local_store.put(data)
+
+
+async def clone_production(snap: dict, name: str, mode: str, files: dict = None, sample=False):
+    pid = new_id()
+    ids = {}
+    nid = lambda old: ids.setdefault(old, new_id()) if old else old
+    prod = {k: v for k, v in snap["production"].items() if k != "id"}
+    prod.update({"id": pid, "name": name, "archived": False, "sample": sample, "created_at": now(), "updated_at": now()})
+    prod.setdefault("modules", dict(DEFAULT_MODULES))
+    await db.productions.insert_one(prod)
+    for c in snap.get("categories", []):
+        await db.categories.insert_one({**c, "id": nid(c["id"]), "production_id": pid})
+    if mode == "full":
+        for data in (files or {}).values():
+            await save_file(data)
+        for s in snap.get("scripts", []):
+            await db.scripts.insert_one({**s, "id": nid(s["id"]), "production_id": pid})
+        for m in snap.get("marks", []):
+            await db.marks.insert_one({**m, "id": nid(m["id"]), "production_id": pid, "script_id": nid(m.get("script_id")),
+                                       "category_id": nid(m["category_id"])})
+        for a in snap.get("annotations", []):
+            await db.annotations.insert_one({**a, "id": nid(a["id"]), "production_id": pid, "script_id": nid(a["script_id"]),
+                                             "category_id": nid(a.get("category_id")), "mark_id": nid(a.get("mark_id"))})
+    await audit(pid, "create", "production", pid, f"from {snap['production'].get('name')} ({mode})")
+    return pid
+
+
+# ---------- meta ----------
+@api.get("/")
 async def root():
-    return {"message": "Hello World"}
+    return {"app": "PWL Show Script Manager", "mode": "standalone", "ocr": ocr_available(), "errors": {k: v[1] for k, v in ERRORS.items()}}
 
-@api_router.post("/status", response_model=StatusCheck)
-async def create_status_check(input: StatusCheckCreate):
-    status_dict = input.model_dump()
-    status_obj = StatusCheck(**status_dict)
-    
-    # Convert to dict and serialize datetime to ISO string for MongoDB
-    doc = status_obj.model_dump()
-    doc['timestamp'] = doc['timestamp'].isoformat()
-    
-    _ = await db.status_checks.insert_one(doc)
-    return status_obj
 
-@api_router.get("/status", response_model=List[StatusCheck])
-async def get_status_checks(limit: int = Query(20, ge=1, le=100)):
-    # Exclude MongoDB's _id field from the query results
-    status_checks = await db.status_checks.find({}, {"_id": 0}).sort("timestamp", -1).limit(limit).to_list(limit)
-    
-    # Convert ISO string timestamps back to datetime objects
-    for check in status_checks:
-        if isinstance(check['timestamp'], str):
-            check['timestamp'] = datetime.fromisoformat(check['timestamp'])
-    
-    return status_checks
+@api.get("/field-templates")
+async def field_templates():
+    return FIELD_TEMPLATES
 
-# Include the router in the main app
-app.include_router(api_router)
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_credentials=True,
-    allow_origins=os.environ.get('CORS_ORIGINS', '*').split(','),
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+# ---------- productions ----------
+@api.get("/productions")
+async def list_productions(archived: bool = False):
+    prods = await db.productions.find({"archived": archived}, {"_id": 0}).sort("updated_at", -1).to_list(1000)
+    for p in prods:
+        p["counts"] = await production_counts(p["id"])
+    return prods
 
-# Configure logging
-logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
-)
-logger = logging.getLogger(__name__)
+
+@api.post("/productions")
+async def create_production(body: ProductionIn):
+    pid = new_id()
+    doc = {"id": pid, **body.model_dump(exclude={"template_id"}), "archived": False, "sample": False,
+           "modules": dict(DEFAULT_MODULES), "created_at": now(), "updated_at": now()}
+    if body.template_id:
+        tpl = await get_or_404("templates", body.template_id)
+        doc["modules"] = tpl.get("modules", doc["modules"])
+        await db.productions.insert_one(dict(doc))
+        for c in tpl.get("categories", []):
+            await db.categories.insert_one({**c, "id": new_id(), "production_id": pid})
+    else:
+        await db.productions.insert_one(dict(doc))
+        await make_categories(pid)
+    await audit(pid, "create", "production", pid, body.name)
+    return await get_or_404("productions", pid)
+
+
+@api.get("/productions/{pid}")
+async def get_production(pid: str):
+    p = await get_or_404("productions", pid)
+    p["counts"] = await production_counts(pid)
+    return p
+
+
+@api.patch("/productions/{pid}")
+async def patch_production(pid: str, body: ProductionPatch):
+    p = await get_or_404("productions", pid)
+    upd = body.model_dump(exclude_none=True)
+    if "modules" in upd:
+        mods = {**p.get("modules", DEFAULT_MODULES), **upd["modules"]}
+        for mod, deps in MODULE_DEPS.items():
+            if mods.get(mod) and not all(mods.get(d) for d in deps):
+                fail("ERR_0x1008", f"{mod} → {', '.join(deps)}")
+        upd["modules"] = mods
+    upd["updated_at"] = now()
+    await db.productions.update_one({"id": pid}, {"$set": upd})
+    await audit(pid, "update", "production", pid, list(upd.keys()))
+    return await get_production(pid)
+
+
+@api.delete("/productions/{pid}")
+async def delete_production(pid: str):
+    await get_or_404("productions", pid)
+    for coll in ("categories", "scripts", "marks", "annotations", "imports", "restore_points"):
+        await db[coll].delete_many({"production_id": pid})
+    await db.productions.delete_one({"id": pid})
+    return {"ok": True}
+
+
+@api.post("/productions/{pid}/duplicate")
+async def duplicate_production(pid: str, body: DuplicateIn):
+    snap = await snapshot(pid)
+    files = {}
+    if body.mode == "full":
+        for s in snap["scripts"]:
+            p = FILES_DIR / s["sha256"]
+            if p.exists():
+                files[s["sha256"]] = p.read_bytes()
+    new_pid = await clone_production(snap, body.name or f"{snap['production']['name']} (kopie)", body.mode, files)
+    return await get_or_404("productions", new_pid)
+
+
+@api.get("/productions/{pid}/audit")
+async def get_audit(pid: str, limit: int = Query(200, le=1000)):
+    return await db.audit.find({"production_id": pid}, {"_id": 0}).sort("at", -1).limit(limit).to_list(limit)
+
+
+# ---------- restore points ----------
+@api.get("/productions/{pid}/restore-points")
+async def list_rps(pid: str):
+    return await db.restore_points.find({"production_id": pid}, {"_id": 0, "data": 0}).sort("at", -1).to_list(200)
+
+
+@api.post("/productions/{pid}/restore-points")
+async def add_rp(pid: str, body: RestorePointIn):
+    rid = await create_restore_point(pid, body.label, auto=False)
+    await audit(pid, "create", "restore_point", rid, body.label)
+    return {"id": rid}
+
+
+@api.post("/restore-points/{rid}/restore")
+async def restore_rp(rid: str):
+    rp = await db.restore_points.find_one({"id": rid}, {"_id": 0})
+    if not rp:
+        fail("ERR_0x1001", rid)
+    pid = rp["production_id"]
+    await create_restore_point(pid, "Automatisch: vóór herstel")
+    data = rp["data"]
+    for coll in ("categories", "scripts", "marks", "annotations"):
+        await db[coll].delete_many({"production_id": pid})
+        if data.get(coll):
+            await db[coll].insert_many([dict(d) for d in data[coll]])
+    prod = {k: v for k, v in data["production"].items()}
+    prod["updated_at"] = now()
+    await db.productions.replace_one({"id": pid}, prod)
+    await audit(pid, "restore", "restore_point", rid, rp["label"])
+    return {"ok": True}
+
+
+# ---------- templates ----------
+@api.get("/templates")
+async def list_templates():
+    return await db.templates.find({}, {"_id": 0}).sort("name", 1).to_list(500)
+
+
+@api.post("/templates")
+async def create_template(body: TemplateIn):
+    tpl = {"id": new_id(), "name": body.name, "kind": body.kind, "created_at": now()}
+    if body.kind == "production" and body.source_production_id:
+        p = await get_or_404("productions", body.source_production_id)
+        tpl["modules"] = p.get("modules", DEFAULT_MODULES)
+        tpl["categories"] = [{k: v for k, v in c.items() if k not in ("id", "production_id")}
+                             for c in await db.categories.find({"production_id": p["id"]}, {"_id": 0}).to_list(1000)]
+    elif body.kind == "category" and body.source_category_id:
+        c = await get_or_404("categories", body.source_category_id)
+        tpl["categories"] = [{k: v for k, v in c.items() if k not in ("id", "production_id")}]
+    await db.templates.insert_one(dict(tpl))
+    tpl.pop("_id", None)
+    return tpl
+
+
+@api.delete("/templates/{tid}")
+async def delete_template(tid: str):
+    await db.templates.delete_one({"id": tid})
+    return {"ok": True}
+
+
+# ---------- scripts ----------
+@api.get("/productions/{pid}/scripts")
+async def list_scripts(pid: str):
+    return await db.scripts.find({"production_id": pid}, {"_id": 0, "blocks": 0}).sort("created_at", 1).to_list(500)
+
+
+@api.post("/productions/{pid}/scripts")
+async def upload_script(pid: str, file: UploadFile = File(...), ocr: bool = Form(False)):
+    await module_on(pid, "scripts")
+    fmt = detect(file.filename)
+    data = await file.read()
+    if fmt == "image" and ocr and not ocr_available():
+        fail("ERR_0x100B")
+    sha = await save_file(data)
+    blocks, pages, note = extract(fmt, data)
+    sid = new_id()
+    doc = {"id": sid, "production_id": pid, "name": file.filename, "format": fmt, "sha256": sha, "size": len(data),
+           "mime": file.content_type, "page_count": pages, "blocks": blocks, "note": note, "created_at": now()}
+    await db.scripts.insert_one(dict(doc))
+    await audit(pid, "import", "script", sid, f"{file.filename} sha256={sha[:12]}")
+    await touch(pid)
+    doc.pop("_id", None)
+    doc.pop("blocks")
+    return doc
+
+
+@api.get("/scripts/{sid}")
+async def get_script(sid: str):
+    return await get_or_404("scripts", sid)
+
+
+@api.get("/scripts/{sid}/file")
+async def script_file(sid: str):
+    s = await get_or_404("scripts", sid)
+    p = FILES_DIR / s["sha256"]
+    if not p.exists():
+        fail("ERR_0x1001", "file")
+    return FileResponse(p, media_type=s.get("mime") or "application/octet-stream", filename=s["name"])
+
+
+@api.get("/scripts/{sid}/verify")
+async def verify_script(sid: str):
+    s = await get_or_404("scripts", sid)
+    p = FILES_DIR / s["sha256"]
+    actual = hashlib.sha256(p.read_bytes()).hexdigest() if p.exists() else None
+    return {"expected": s["sha256"], "actual": actual, "unchanged": actual == s["sha256"]}
+
+
+@api.delete("/scripts/{sid}")
+async def delete_script(sid: str):
+    s = await get_or_404("scripts", sid)
+    await create_restore_point(s["production_id"], f"Automatisch: vóór verwijderen script {s['name']}")
+    await db.marks.delete_many({"script_id": sid})
+    await db.annotations.delete_many({"script_id": sid})
+    await db.scripts.delete_one({"id": sid})
+    await audit(s["production_id"], "delete", "script", sid, s["name"])
+    return {"ok": True}
+
+
+@api.post("/attachments")
+async def upload_attachment(file: UploadFile = File(...)):
+    data = await file.read()
+    return {"sha256": await save_file(data), "name": file.filename, "size": len(data), "mime": file.content_type}
+
+
+@api.get("/attachments/{sha}")
+async def get_attachment(sha: str, name: str = "attachment"):
+    p = FILES_DIR / sha
+    if len(sha) != 64 or not p.exists():
+        fail("ERR_0x1001", "attachment")
+    return FileResponse(p, filename=name)
+
+
+# ---------- categories ----------
+@api.get("/productions/{pid}/categories")
+async def list_categories(pid: str):
+    return await db.categories.find({"production_id": pid}, {"_id": 0}).sort("order", 1).to_list(1000)
+
+
+@api.post("/productions/{pid}/categories")
+async def create_category(pid: str, body: CategoryIn):
+    await get_or_404("productions", pid)
+    count = await db.categories.count_documents({"production_id": pid})
+    fields = body.fields if body.fields is not None else [dict(f) for f in FIELD_TEMPLATES.get(body.template or "", [])]
+    doc = {"id": new_id(), "production_id": pid, **body.model_dump(exclude={"fields"}), "fields": fields, "order": count, "created_at": now()}
+    await db.categories.insert_one(dict(doc))
+    doc.pop("_id", None)
+    await audit(pid, "create", "category", doc["id"], body.name)
+    return doc
+
+
+@api.patch("/categories/{cid}")
+async def patch_category(cid: str, body: CategoryPatch):
+    c = await get_or_404("categories", cid)
+    upd = body.model_dump(exclude_none=True)
+    await db.categories.update_one({"id": cid}, {"$set": upd})
+    c = await get_or_404("categories", cid)
+    if "prefix" in upd or "padding" in upd:
+        async for m in db.marks.find({"category_id": cid}, {"_id": 0, "id": 1, "major": 1, "minor": 1}):
+            await db.marks.update_one({"id": m["id"]}, {"$set": {"display": fmt_number(c, m["major"], m["minor"])}})
+    await audit(c["production_id"], "update", "category", cid, list(upd.keys()))
+    return c
+
+
+@api.delete("/categories/{cid}")
+async def delete_category(cid: str):
+    c = await get_or_404("categories", cid)
+    if await db.marks.count_documents({"category_id": cid}):
+        fail("ERR_0x1009", c["name"])
+    await db.categories.delete_one({"id": cid})
+    await audit(c["production_id"], "delete", "category", cid, c["name"])
+    return {"ok": True}
+
+
+async def renumber_plan(cid: str, body: RenumberIn):
+    c = await get_or_404("categories", cid)
+    q = {"category_id": cid}
+    if body.script_id:
+        q["script_id"] = body.script_id
+    marks = await db.marks.find(q, {"_id": 0}).sort("sort_key", 1).to_list(100000)
+    taken = {(m["major"], m["minor"]) for m in marks if m.get("locked")}
+    out, n = [], body.start
+    for m in marks:
+        if m.get("locked"):
+            out.append({"mark_id": m["id"], "old": m["display"], "new": m["display"], "locked": True, "title": m.get("title", ""), "major": m["major"], "minor": m["minor"]})
+            continue
+        while (n, None) in taken:
+            n += body.step
+        out.append({"mark_id": m["id"], "old": m["display"], "new": fmt_number(c, n, None), "locked": False, "title": m.get("title", ""), "major": n, "minor": None})
+        n += body.step
+    return c, out
+
+
+@api.post("/categories/{cid}/renumber/preview")
+async def renumber_preview(cid: str, body: RenumberIn):
+    _, plan = await renumber_plan(cid, body)
+    return {"changes": plan, "changed": sum(1 for p in plan if p["old"] != p["new"])}
+
+
+@api.post("/categories/{cid}/renumber/apply")
+async def renumber_apply(cid: str, body: RenumberIn):
+    c, plan = await renumber_plan(cid, body)
+    await create_restore_point(c["production_id"], f"Automatisch: vóór hernummeren {c['prefix']}")
+    ids = [p["mark_id"] for p in plan if not p["locked"]]
+    await db.marks.update_many({"id": {"$in": ids}}, {"$set": {"major": None, "minor": None}})
+    for p in plan:
+        if not p["locked"]:
+            await db.marks.update_one({"id": p["mark_id"]}, {"$set": {"major": p["major"], "minor": None, "display": p["new"], "updated_at": now()}})
+    await audit(c["production_id"], "renumber", "category", cid, f"{len(ids)} marks")
+    return {"ok": True, "changed": sum(1 for p in plan if p["old"] != p["new"])}
+
+
+# ---------- marks ----------
+@api.get("/productions/{pid}/marks")
+async def list_marks(pid: str, script_id: Optional[str] = None):
+    q = {"production_id": pid}
+    if script_id:
+        q["script_id"] = script_id
+    return await db.marks.find(q, {"_id": 0}).sort([("sort_key", 1), ("display", 1)]).to_list(100000)
+
+
+@api.post("/marks")
+async def create_mark(body: MarkIn):
+    cat = await get_or_404("categories", body.category_id)
+    if body.number:
+        major, minor = parse_number(body.number)
+    elif cat.get("numbering", "auto") == "auto":
+        major, minor = await next_number(cat)
+    else:
+        major, minor = None, None
+    await ensure_unique(cat, major, minor)
+    fields = apply_fields(cat, body.fields, True)
+    idx = await blocks_index_for(body.script_id)
+    doc = {"id": new_id(), **body.model_dump(exclude={"number", "fields"}), "fields": fields, "major": major, "minor": minor,
+           "display": fmt_number(cat, major, minor), "sort_key": sort_key(body.anchor, idx), "created_at": now(), "updated_at": now()}
+    await db.marks.insert_one(dict(doc))
+    doc.pop("_id", None)
+    await audit(body.production_id, "create", "mark", doc["id"], doc["display"])
+    await touch(body.production_id)
+    return doc
+
+
+@api.post("/marks/restore")
+async def restore_mark(mark: dict):
+    mark.pop("_id", None)
+    cat = await get_or_404("categories", mark["category_id"])
+    await ensure_unique(cat, mark.get("major"), mark.get("minor"), mark["id"])
+    await db.marks.replace_one({"id": mark["id"]}, mark, upsert=True)
+    await audit(mark["production_id"], "restore", "mark", mark["id"], mark.get("display"))
+    return mark
+
+
+@api.patch("/marks/{mid}")
+async def patch_mark(mid: str, body: MarkPatch):
+    m = await get_or_404("marks", mid)
+    upd = body.model_dump(exclude_none=True)
+    cat = await get_or_404("categories", upd.get("category_id", m["category_id"]))
+    if "number" in upd or "category_id" in upd:
+        if m.get("locked") and upd.get("locked") is not False:
+            fail("ERR_0x1003", m["display"])
+        if "number" in upd:
+            major, minor = parse_number(upd.pop("number"))
+        elif cat.get("numbering", "auto") == "auto":
+            major, minor = await next_number(cat)
+        else:
+            major, minor = m["major"], m["minor"]
+        await ensure_unique(cat, major, minor, mid)
+        upd.update({"major": major, "minor": minor, "display": fmt_number(cat, major, minor)})
+    if "fields" in upd:
+        upd["fields"] = apply_fields(cat, {**m.get("fields", {}), **upd["fields"]}, False)
+    if "anchor" in upd:
+        upd["sort_key"] = sort_key(upd["anchor"], await blocks_index_for(m.get("script_id")))
+    upd["updated_at"] = now()
+    await db.marks.update_one({"id": mid}, {"$set": upd})
+    await audit(m["production_id"], "update", "mark", mid, list(upd.keys()))
+    return await get_or_404("marks", mid)
+
+
+@api.post("/marks/{mid}/copy")
+async def copy_mark(mid: str, anchor: Optional[dict] = None):
+    m = await get_or_404("marks", mid)
+    cat = await get_or_404("categories", m["category_id"])
+    base_minor = m["minor"] or 0
+    major, minor = m["major"], base_minor + 1
+    while await db.marks.find_one({"category_id": cat["id"], "major": major, "minor": minor}, {"_id": 1}):
+        minor += 1
+    body = MarkIn(**{k: m[k] for k in ("production_id", "script_id", "category_id", "anchor", "title", "description", "fields", "external_ref", "display_mode") if k in m})
+    if anchor:
+        body.anchor = anchor
+    body.number = f"{major}.{minor}" if major is not None else None
+    body.external_ref = ""
+    return await create_mark(body)
+
+
+@api.delete("/marks/{mid}")
+async def delete_mark(mid: str):
+    m = await get_or_404("marks", mid)
+    await db.marks.delete_one({"id": mid})
+    await db.annotations.update_many({"mark_id": mid}, {"$set": {"mark_id": None}})
+    await audit(m["production_id"], "delete", "mark", mid, m["display"])
+    return m
+
+
+# ---------- annotations ----------
+@api.get("/scripts/{sid}/annotations")
+async def list_annotations(sid: str):
+    return await db.annotations.find({"script_id": sid}, {"_id": 0}).sort("created_at", 1).to_list(20000)
+
+
+@api.post("/annotations")
+async def create_annotation(body: AnnotationIn):
+    await module_on(body.production_id, "annotations")
+    doc = {"id": new_id(), **body.model_dump(), "owner": "local", "created_at": now()}
+    await db.annotations.insert_one(dict(doc))
+    doc.pop("_id", None)
+    await audit(body.production_id, "create", "annotation", doc["id"], body.tool)
+    return doc
+
+
+@api.post("/annotations/restore")
+async def restore_annotation(a: dict):
+    a.pop("_id", None)
+    await db.annotations.replace_one({"id": a["id"]}, a, upsert=True)
+    return a
+
+
+@api.patch("/annotations/{aid}")
+async def patch_annotation(aid: str, body: AnnotationPatch):
+    a = await get_or_404("annotations", aid)
+    upd = body.model_dump(exclude_unset=True)
+    await db.annotations.update_one({"id": aid}, {"$set": upd})
+    await audit(a["production_id"], "update", "annotation", aid, list(upd.keys()))
+    return await get_or_404("annotations", aid)
+
+
+@api.delete("/annotations/{aid}")
+async def delete_annotation(aid: str):
+    a = await get_or_404("annotations", aid)
+    await db.annotations.delete_one({"id": aid})
+    await audit(a["production_id"], "delete", "annotation", aid, a["tool"])
+    return a
+
+
+# ---------- data import ----------
+@api.get("/imports/adapters")
+async def adapters():
+    return im.ADAPTERS
+
+
+@api.post("/imports/parse")
+async def import_parse(file: Optional[UploadFile] = File(None), clipboard: str = Form(""), name: str = Form("clipboard.tsv")):
+    if file is not None:
+        return im.parse(file.filename, await file.read())
+    return im.parse(name, clipboard.encode("utf-8"))
+
+
+async def plan_import(body: ImportIn):
+    cats = await db.categories.find({"production_id": body.production_id}, {"_id": 0}).to_list(1000)
+    cmap = {c["id"]: c for c in cats}
+    adapter = next((a for a in im.ADAPTERS if a["id"] == body.adapter), im.ADAPTERS[0])
+    default_id = body.default_category_id or next((c["id"] for c in cats if c["prefix"] == adapter.get("default_prefix")), cats[0]["id"] if cats else None)
+    mp = body.mapping
+    existing = await db.marks.find({"production_id": body.production_id}, {"_id": 0}).to_list(100000)
+    by_num = {(m["category_id"], m["major"], m["minor"]): m for m in existing if m.get("major") is not None}
+    by_ext = {(m["category_id"], m["external_ref"]): m for m in existing if m.get("external_ref")}
+    seen, plan = set(), []
+    for i, r in enumerate(body.rows):
+        get = lambda k: (r.get(mp.get(k) or "", "") or "").strip()
+        raw_num = get("number")
+        cid = im.detect_category(get("category") or raw_num.split(" ")[0] if (get("category") or " " in raw_num) else get("category"), cats, default_id)
+        cat = cmap.get(cid)
+        item = {"row": i, "category_id": cid, "category": cat["prefix"] if cat else "?", "title": get("title"), "description": get("description"),
+                "external_ref": get("external_ref"), "page": get("page"), "fields": {}, "action": "create", "reason": ""}
+        for col, key in (mp.get("fields") or {}).items():
+            if key and r.get(col, "") != "":
+                item["fields"][key] = r.get(col)
+        try:
+            num = parse_number(raw_num) if raw_num else None
+        except Exception:
+            item.update(action="skip", reason="ERR_0x100A")
+            plan.append(item)
+            continue
+        item["major"], item["minor"] = num if num else (None, None)
+        item["display"] = fmt_number(cat, item["major"], item["minor"]) if cat else raw_num
+        key = (cid, item["major"], item["minor"])
+        match = by_ext.get((cid, item["external_ref"])) if item["external_ref"] else None
+        match = match or (by_num.get(key) if num else None)
+        if num and key in seen:
+            item.update(action="skip", reason="duplicate_in_file")
+        elif match and body.mode == "update":
+            item.update(action="update", target_id=match["id"], old=match["display"])
+        elif match:
+            item.update(action="conflict", reason="exists", old=match["display"])
+        if num:
+            seen.add(key)
+        plan.append(item)
+    return plan, cmap
+
+
+@api.post("/imports/preview")
+async def import_preview(body: ImportIn):
+    plan, _ = await plan_import(body)
+    counts = {}
+    for p in plan:
+        counts[p["action"]] = counts.get(p["action"], 0) + 1
+    return {"plan": plan, "counts": counts}
+
+
+@api.post("/imports/commit")
+async def import_commit(body: ImportIn):
+    await module_on(body.production_id, "data_import")
+    if body.adapter != "generic":
+        await module_on(body.production_id, "adapters")
+    plan, cmap = await plan_import(body)
+    await create_restore_point(body.production_id, f"Automatisch: vóór import {body.source_name}")
+    bid = new_id()
+    created, updated = [], []
+    for p in plan:
+        if p["action"] == "create" and p["category_id"]:
+            cat = cmap[p["category_id"]]
+            major, minor = p["major"], p["minor"]
+            if major is None and cat.get("numbering", "auto") == "auto":
+                major, minor = await next_number(cat)
+            anchor = {"type": "unplaced", "page": int(p["page"]) if str(p["page"]).isdigit() else None}
+            doc = {"id": new_id(), "production_id": body.production_id, "script_id": body.script_id, "category_id": cat["id"],
+                   "anchor": anchor, "sort_key": 1e12 + p["row"], "major": major, "minor": minor, "display": fmt_number(cat, major, minor),
+                   "locked": False, "external_ref": p["external_ref"], "display_mode": "", "title": p["title"],
+                   "description": p["description"], "fields": p["fields"], "import_batch": bid, "created_at": now(), "updated_at": now()}
+            await db.marks.insert_one(dict(doc))
+            created.append(doc["id"])
+        elif p["action"] == "update":
+            old = await db.marks.find_one({"id": p["target_id"]}, {"_id": 0})
+            upd = {}
+            for k in body.update_fields or ["title", "description", "fields"]:
+                if k == "fields":
+                    if p["fields"]:
+                        upd["fields"] = {**old.get("fields", {}), **p["fields"]}
+                elif p.get(k):
+                    upd[k] = p[k]
+            if upd:
+                updated.append(old)
+                await db.marks.update_one({"id": old["id"]}, {"$set": {**upd, "updated_at": now()}})
+    counts = {"created": len(created), "updated": len(updated), "skipped": sum(1 for p in plan if p["action"] in ("skip", "conflict"))}
+    await db.imports.insert_one({"id": bid, "production_id": body.production_id, "source_name": body.source_name, "adapter": body.adapter,
+                                 "mode": body.mode, "created_ids": created, "updated_snapshots": updated, "counts": counts,
+                                 "undone": False, "at": now()})
+    await audit(body.production_id, "import", "marks", bid, counts)
+    await touch(body.production_id)
+    return {"id": bid, "counts": counts}
+
+
+@api.get("/productions/{pid}/imports")
+async def import_history(pid: str):
+    return await db.imports.find({"production_id": pid}, {"_id": 0, "updated_snapshots": 0, "created_ids": 0}).sort("at", -1).to_list(200)
+
+
+@api.post("/imports/{bid}/undo")
+async def import_undo(bid: str):
+    b = await db.imports.find_one({"id": bid}, {"_id": 0})
+    if not b:
+        fail("ERR_0x1001", bid)
+    if b["undone"]:
+        return {"ok": True, "already": True}
+    await db.marks.delete_many({"id": {"$in": b["created_ids"]}})
+    for old in b["updated_snapshots"]:
+        await db.marks.replace_one({"id": old["id"]}, old)
+    await db.imports.update_one({"id": bid}, {"$set": {"undone": True, "undone_at": now()}})
+    await audit(b["production_id"], "undo_import", "marks", bid, b["counts"])
+    return {"ok": True}
+
+
+# ---------- export ----------
+@api.get("/productions/{pid}/export")
+async def export(pid: str, fmt: str = "pdf", categories: str = "", script_id: str = "", pages: str = "", mark_ids: str = "",
+                 fields: str = "", title: str = "", header: str = "", footer: str = "", version: str = "v1", bw: bool = False,
+                 size: str = "A4", orientation: str = "portrait", include_script: bool = False, toc: bool = True, legend: bool = True,
+                 width_mm: float = 0, height_mm: float = 0, attachments: bool = True, password: str = ""):
+    prod = await module_on(pid, "export")
+    if fmt in ("package", "zip"):
+        snap = await snapshot(pid)
+        data = ex.build_package(snap, include_files=attachments or fmt == "package", password=password or None)
+        ext = "ssmx" if password else ("ssm" if fmt == "package" else "zip")
+        await audit(pid, "export", "production", pid, fmt)
+        return Response(data, media_type="application/octet-stream", headers={"Content-Disposition": f'attachment; filename="{prod["name"]}.{ext}"'})
+    cats = {c["id"]: c for c in await db.categories.find({"production_id": pid}, {"_id": 0}).sort("order", 1).to_list(1000)}
+    q = {"production_id": pid}
+    if categories:
+        q["category_id"] = {"$in": categories.split(",")}
+        cats = {k: v for k, v in cats.items() if k in q["category_id"]["$in"]}
+    if script_id:
+        q["script_id"] = script_id
+    if mark_ids:
+        q["id"] = {"$in": mark_ids.split(",")}
+    marks = await db.marks.find(q, {"_id": 0}).sort([("sort_key", 1), ("display", 1)]).to_list(100000)
+    if pages:
+        pg = {int(p) for p in pages.split(",") if p.strip().isdigit()}
+        marks = [m for m in marks if m.get("anchor", {}).get("page") in pg]
+    fkeys = fields.split(",") if fields else ex.field_keys_for(cats)
+    cols = ex.BASE_COLS + [k for k in fkeys if k]
+    rows = ex.mark_rows(marks, cats, fkeys)
+    name = title or prod["name"]
+    await audit(pid, "export", "production", pid, fmt)
+    if fmt == "csv":
+        return Response(ex.to_csv(rows, cols), media_type="text/csv", headers={"Content-Disposition": f'attachment; filename="{name}.csv"'})
+    if fmt == "json":
+        body = json.dumps({"production": prod["name"], "categories": list(cats.values()), "marks": marks}, ensure_ascii=False, indent=1)
+        return Response(body, media_type="application/json", headers={"Content-Disposition": f'attachment; filename="{name}.json"'})
+    if fmt == "xlsx":
+        return Response(ex.to_xlsx(rows, cols, name), media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                        headers={"Content-Disposition": f'attachment; filename="{name}.xlsx"'})
+    swm = []
+    if include_script:
+        sq = {"production_id": pid, **({"id": script_id} if script_id else {})}
+        for s in await db.scripts.find(sq, {"_id": 0}).to_list(100):
+            tags = {}
+            for m in marks:
+                if m.get("script_id") == s["id"] and m.get("anchor", {}).get("type") == "text":
+                    tags.setdefault(m["anchor"]["block_id"], []).append((m["display"], cats[m["category_id"]]["color"]))
+            blocks = [(b, tags.get(b["id"], [])) for b in s.get("blocks", [])]
+            if pages:
+                blocks = [x for x in blocks if x[0]["page"] in pg]
+            swm.append((s, blocks))
+    opts = {"title": name, "header": header, "footer": footer, "version": version, "bw": bw, "size": size, "orientation": orientation,
+            "toc": toc, "legend": legend, "width_mm": width_mm, "height_mm": height_mm}
+    if fmt == "docx":
+        data = ex.to_docx(prod, rows, cols, [(s, [(b, [t for t, _ in tg]) for b, tg in bl]) for s, bl in swm], opts)
+        return Response(data, media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                        headers={"Content-Disposition": f'attachment; filename="{name}.docx"'})
+    data = ex.to_pdf(prod, rows, cols, cats, swm, opts)
+    return Response(data, media_type="application/pdf", headers={"Content-Disposition": f'inline; filename="{name}.pdf"'})
+
+
+@api.post("/packages/import")
+async def import_package(file: UploadFile = File(...), password: str = Form("")):
+    project, files = ex.read_package(await file.read(), password or None)
+    if project.get("format") != "pwl-ssm":
+        fail("ERR_0x100C", "not a PWL SSM package")
+    pid = await clone_production(project, project["production"]["name"], "full", files)
+    return await get_or_404("productions", pid)
+
+
+app.include_router(api)
+app.add_middleware(CORSMiddleware, allow_credentials=True, allow_origins=os.environ.get('CORS_ORIGINS', '*').split(','),
+                   allow_methods=["*"], allow_headers=["*"])
+logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
+
+
+async def ensure_indexes():
+    for coll, models in INDEXES.items():
+        for model in models:
+            with suppress(Exception):
+                await db[coll].create_indexes([model])
+
 
 @app.on_event("startup")
-async def start_index_build():
-    app.state.index_task = asyncio.create_task(ensure_indexes())  # background: a big index build must not block boot
+async def startup():
+    await ensure_indexes()
+    await seed_sample()
+
 
 @app.on_event("shutdown")
-async def shutdown_db_client():
-    app.state.index_task.cancel()  # stop a build still running before its client closes
-    with suppress(asyncio.CancelledError):
-        await app.state.index_task
+async def shutdown():
     client.close()
+
+
+if __name__ == "__main__":
+    import argparse
+    import uvicorn
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--port", type=int, default=8765)
+    uvicorn.run(app, host="127.0.0.1", port=ap.parse_args().port)

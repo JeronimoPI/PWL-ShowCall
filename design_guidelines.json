@@ -1,0 +1,286 @@
+{
+  "project_name": "PWL Show Script Manager",
+  "client_brand": "Painting with Light (pwl.be)",
+  "app_type": "Pro Desktop Suite / Stage & Show Management (React JS)",
+  "version": "1.0.0",
+  "design_philosophy": {
+    "identity": "E1 Creative Pro Audio/Visual Fusion: Swiss Precision Console meets Cinematic Theatrical Control",
+    "core_aesthetic": "Near-black deep obsidian (#090A0F) stage monitor aesthetic with stark white typography, razor 1px borders, subtle cyan/amber light bleed, high density scanability, and crisp functional color coding. Always label + icon for category badges, never color alone.",
+    "emotional_tone": "Authoritative, rock-solid, live-show reliable, calm in chaotic rehearsal environments, laser-focused."
+  },
+  "themes": {
+    "default": "dark",
+    "dark": {
+      "name": "Dark Cinematic Console (Default)",
+      "canvas_bg": "#0B0C10",
+      "surface_elevated": "#12141C",
+      "surface_panel": "#171A24",
+      "surface_subtle": "#1F2332",
+      "border": "#272B3C",
+      "border_focus": "#4F597A",
+      "text_primary": "#F8FAFC",
+      "text_secondary": "#94A3B8",
+      "text_muted": "#64748B",
+      "accent_primary": "#E2E8F0",
+      "brand_pwl_cyan": "#00E5FF",
+      "brand_pwl_gold": "#FFB703"
+    },
+    "light": {
+      "name": "Daylight Rehearsal Room Mode",
+      "canvas_bg": "#F8F9FA",
+      "surface_elevated": "#FFFFFF",
+      "surface_panel": "#F1F3F5",
+      "surface_subtle": "#E9ECEF",
+      "border": "#D0D5DD",
+      "border_focus": "#0F172A",
+      "text_primary": "#0F172A",
+      "text_secondary": "#475467",
+      "text_muted": "#64748B",
+      "accent_primary": "#0F172A",
+      "brand_pwl_cyan": "#00838F",
+      "brand_pwl_gold": "#D97706"
+    }
+  },
+  "typography": {
+    "font_family_ui": "system-ui, -apple-system, 'SF Pro Display', 'Segoe UI', Roboto, sans-serif",
+    "font_family_mono": "'JetBrains Mono', 'Source Code Pro', Menlo, Monaco, Consolas, monospace",
+    "font_family_script": "'Merriweather', 'Georgia', serif",
+    "scale": {
+      "h1": "text-3xl font-bold tracking-tight",
+      "h2": "text-xl font-semibold tracking-tight",
+      "h3": "text-base font-medium tracking-tight",
+      "body": "text-sm leading-relaxed",
+      "caption": "text-xs font-medium tracking-wide uppercase",
+      "badge_mono": "font-mono text-xs font-semibold tracking-wider"
+    }
+  },
+  "category_system": {
+    "rule": "MANDATORY: Category colours are ALWAYS shown with explicit label and icon, never color alone (accessibility & quick scanning in dark control booths).",
+    "categories": [
+      {
+        "id": "lx",
+        "code": "LX",
+        "label": "Lighting",
+        "label_nl": "Belichting",
+        "color_dark": "#EAB308",
+        "bg_dark": "rgba(234, 179, 8, 0.15)",
+        "border_dark": "rgba(234, 179, 8, 0.4)",
+        "icon": "Zap"
+      },
+      {
+        "id": "vid",
+        "code": "VID",
+        "label": "Video & LED",
+        "label_nl": "Video & Schermen",
+        "color_dark": "#06B6D4",
+        "bg_dark": "rgba(6, 182, 212, 0.15)",
+        "border_dark": "rgba(6, 182, 212, 0.4)",
+        "icon": "Tv"
+      },
+      {
+        "id": "snd",
+        "code": "SND",
+        "label": "Sound / Audio",
+        "label_nl": "Geluid / Audio",
+        "color_dark": "#10B981",
+        "bg_dark": "rgba(16, 185, 129, 0.15)",
+        "border_dark": "rgba(16, 185, 129, 0.4)",
+        "icon": "Volume2"
+      },
+      {
+        "id": "sfx",
+        "code": "SFX",
+        "label": "Special Effects / Pyro",
+        "label_nl": "Effecten / Pyro",
+        "color_dark": "#F97316",
+        "bg_dark": "rgba(249, 115, 22, 0.15)",
+        "border_dark": "rgba(249, 115, 22, 0.4)",
+        "icon": "Flame"
+      },
+      {
+        "id": "stg",
+        "code": "STG",
+        "label": "Stage / Automation",
+        "label_nl": "Regie / Treken",
+        "color_dark": "#A855F7",
+        "bg_dark": "rgba(168, 85, 247, 0.15)",
+        "border_dark": "rgba(168, 85, 247, 0.4)",
+        "icon": "Layers"
+      },
+      {
+        "id": "sm",
+        "code": "CALL",
+        "label": "Stage Manager Call",
+        "label_nl": "Voorstellingsleiding",
+        "color_dark": "#EC4899",
+        "bg_dark": "rgba(236, 72, 153, 0.15)",
+        "border_dark": "rgba(236, 72, 153, 0.4)",
+        "icon": "Mic"
+      }
+    ]
+  },
+  "layout_architecture": {
+    "type": "Three-Panel Professional Workstation with Bottom Show Bar",
+    "structure": [
+      {
+        "panel": "Top Header / Navigation Bar",
+        "height": "h-14",
+        "elements": [
+          "PWL Logo & Badge 'Painting with Light'",
+          "Current Production Switcher Dropdown (e.g. 'Musical 40-45', 'Tomorrowland Main Stage', 'Bungalo 8')",
+          "File/Edit/Mark/Tools/View Menu Bar",
+          "Script Page & Mark Counter Stats",
+          "Language Toggle (Nederlands / English)",
+          "Theme Toggle (Dark Cinematic / Light Rehearsal)",
+          "Export & Import Wizard Quick Actions",
+          "Status Pill: Offline-First Local Storage OK"
+        ]
+      },
+      {
+        "panel": "Left Sidebar: Category Tree & Cue Marks List",
+        "width": "w-72 md:w-80 flex-shrink-0",
+        "features": [
+          "Filter by Department/Category (LX, VID, SND, SFX, STG, CALL)",
+          "Acts & Scenes Tree navigation",
+          "Sequential Cue Mark List with cue numbers (e.g. LX 010.0, LX 012.1)",
+          "Quick Search by Cue ID or Dialogue snippet",
+          "Add Cue button & Renumber preview trigger"
+        ]
+      },
+      {
+        "panel": "Center Stage: Script Viewer & PDF/Inline Annotation Canvas",
+        "flex": "flex-1 overflow-y-auto",
+        "features": [
+          "Annotation Ribbon (Select, Pen, Highlighter, Arrow, Rectangle, Text Callout, Add Mark)",
+          "Dual View toggle: Standard Inline Flow vs Theatrical PDF Page Layout",
+          "Interactive Cue Mark anchor pills directly anchored to script line/word",
+          "Drag-and-drop Mark repositioning or quick click to open in Inspector",
+          "Zoom controls (75%, 100%, 125%, Fit to Width)"
+        ]
+      },
+      {
+        "panel": "Right Sidebar: Mark Inspector & Custom Fields",
+        "width": "w-80 md:w-96 flex-shrink-0",
+        "features": [
+          "Active Mark ID (e.g. LX 012.1) + Department Tag with Icon",
+          "Timing fields: Cue Time, Pre-Wait, Post-Wait, Fade Duration (sec)",
+          "Trigger condition (Go on Word, Visual Cue, Standby, Timecode)",
+          "Channel / Preset / Universe / Fixture notes",
+          "Custom Fields Key-Value manager (e.g., 'Haze Level', 'Operator', 'MIDI Note')",
+          "Stage Direction / Rehearsal notes textarea"
+        ]
+      },
+      {
+        "panel": "Bottom Panel: Show Bar & Timeline Scrubber (Collapsible)",
+        "height": "h-16 md:h-20",
+        "features": [
+          "Sequential Cues Tape / Filmstrip View (Prev Cue, Current Cue, Next Standby Cue)",
+          "Play / Step / Go Spacebar indicator",
+          "Timecode reader (01:14:22:15)",
+          "Quick Jump to Act I / Act II / Curtain Call"
+        ]
+      }
+    ]
+  },
+  "key_modals_and_dialogs": [
+    {
+      "name": "Productions Library (Start Screen)",
+      "description": "Grid/List of recent productions with thumbnail, date modified, cue counts, export history, and 'New Production' wizard."
+    },
+    {
+      "name": "Import Wizard with Column Mapping",
+      "description": "Import script from PDF/DOCX/TXT or import cue lists from CSV/XLSX. Step 1: Upload, Step 2: Map columns (Cue Number, Description, Time, Dept, Page), Step 3: Conflict resolution & import."
+    },
+    {
+      "name": "Categories & Renumber Preview Dialog",
+      "description": "Manage department prefixes, renumber with step increments (e.g., step by 1.0 or 0.5), live before/after delta preview, batch update."
+    },
+    {
+      "name": "Export Dialog",
+      "description": "Export to Print-Ready PDF with Mark annotations, Cue Sheet Excel (XLSX), GrandMA3 / ETC Eos XML cue list, or standalone backup bundle."
+    },
+    {
+      "name": "Settings & Keyboard Shortcuts Modal",
+      "description": "Language preference (Nederlands default, English option), hotkey cheat sheet (Space = Go, N = Next Mark, P = Prev, M = Place Mark, D = Delete)."
+    }
+  ],
+  "image_urls": {
+    "hero_stage_lighting": {
+      "url": "https://images.unsplash.com/photo-1600779547877-be592ef5aad3?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NDk1Nzd8MHwxfHNlYXJjaHwzfHxzdGFnZSUyMGxpZ2h0aW5nJTIwY29uY2VydHxlbnwwfHx8fDE3OTcwNzU5MDZ8MA&ixlib=rb-4.1.0&q=85",
+      "alt": "Stage lighting beams with blue spotlights and haze",
+      "category": "production_thumbnail_1",
+      "usage": "Use as production cover for 'Tomorrowland Spectacular Live'"
+    },
+    "stage_rehearsal_theater": {
+      "url": "https://images.unsplash.com/photo-1630050525402-06c617847d27?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjY2NzF8MHwxfHNlYXJjaHwzfHx0aGVhdGVyJTIwc3RhZ2UlMjByZWhlYXJzYWx8ZW58MHx8fHwxNzk3MDc1OTA2fDA&ixlib=rb-4.1.0&q=85",
+      "alt": "Actors and crew rehearsal on dark theater stage with truss rig",
+      "category": "production_thumbnail_2",
+      "usage": "Use as production cover for 'Het Spook van de Opera - Musical'"
+    },
+    "stage_lights_rig": {
+      "url": "https://images.unsplash.com/photo-1558620013-a08999547a36?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NDk1Nzd8MHwxfHNlYXJjaHw0fHxzdGFnZSUyMGxpZ2h0aW5nJTIwY29uY2VydHxlbnwwfHx8fDE3OTcwNzU5MDZ8MA&ixlib=rb-4.1.0&q=85",
+      "alt": "Geometric architectural beams of white concert lighting",
+      "category": "production_thumbnail_3",
+      "usage": "Use as production cover for 'PWL Corporate Arena Keynote'"
+    },
+    "theatrical_red_curtains": {
+      "url": "https://images.unsplash.com/photo-1503095396549-807759245b35?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjY2NzF8MHwxfHNlYXJjaHwxfHx0aGVhdGVyJTIwc3RhZ2UlMjByZWhlYXJzYWx8ZW58MHx8fHwxNzk3MDc1OTA2fDA&ixlib=rb-4.1.0&q=85",
+      "alt": "Silhouette of performers against deep crimson theater curtain",
+      "category": "production_thumbnail_4",
+      "usage": "Use as production cover for 'Romeo & Julia: Dansspektakel'"
+    }
+  },
+  "keyboard_shortcuts": [
+    { "key": "Space", "action": "Step Next Cue in Show Bar / Inspector", "dutch": "Volgende Cue (Go)" },
+    { "key": "Shift+Space", "action": "Step Previous Cue", "dutch": "Vorige Cue" },
+    { "key": "M", "action": "Insert Cue Mark at selection", "dutch": "Nieuwe Mark plaatsen" },
+    { "key": "H", "action": "Toggle Highlight Tool", "dutch": "Markeerstift wisselen" },
+    { "key": "Escape", "action": "Deselect Mark / Close Modal", "dutch": "Deselecteren / Sluiten" },
+    { "key": "Ctrl+F", "action": "Search Script Text or Cue Number", "dutch": "Zoeken in script" },
+    { "key": "Ctrl+E", "action": "Open Export Dialog", "dutch": "Exporteren" }
+  ],
+  "sample_script_seed_data": {
+    "title": "Het Mysterie van de Mijn (C-Mine Productie)",
+    "acts": [
+      {
+        "id": "act-1",
+        "name": "Akte I: De Schachtdaling",
+        "scene": "Scène 1 - Ondergrondse Galerij",
+        "lines": [
+          { "id": "l-1", "speaker": "REGISSEUR (CALL)", "text": "Iedereen stand-by. Zaalverlichting dimmen in 5 seconden.", "marks": ["CALL-001.0"] },
+          { "id": "l-2", "speaker": "VERTROUWELING", "text": "De lampen flikkeren boven onze hoofden. Het diepe gonzen begint.", "marks": ["LX-010.0", "SND-002.0"] },
+          { "id": "l-3", "speaker": "ELENA", "text": "Kijk naar de liftkabel! Hij beweegt sneller dan normaal!", "marks": ["VID-005.1"] },
+          { "id": "l-4", "speaker": "WILLEM", "text": "Houd de drukventielen in de gaten! Zodra de stoom ontsnapt, valt de stroom uit.", "marks": ["SFX-003.0", "LX-012.1"] },
+          { "id": "l-5", "speaker": "ELENA", "text": "De stilte... hoor je dat? De machines zwijgen.", "marks": ["SND-004.0"] },
+          { "id": "l-6", "speaker": "REGISSEUR (CALL)", "text": "Stand-by doek en rode gloed podium links.", "marks": ["STG-001.0"] }
+        ]
+      }
+    ],
+    "marks": [
+      { "id": "LX-010.0", "categoryId": "lx", "code": "LX 010.0", "name": "Mijnlampen Flikkering Warm 30%", "time": "3.5s", "word": "lampen flikkeren", "intensity": "45%", "fixtures": "Profiles 101-112", "notes": "Flicker effect chase 4, warm white tint" },
+      { "id": "SND-002.0", "categoryId": "snd", "code": "SND 002.0", "name": "Lage Sub-Bas Drone 40Hz", "time": "12.0s", "word": "diepe gonzen", "intensity": "-6dB", "fixtures": "Sub Cluster L+R", "notes": "Rumble loop starts and sustains under dialogue" },
+      { "id": "VID-005.1", "categoryId": "vid", "code": "VID 005.1", "name": "Liftkabel LED Wall Grafiek", "time": "0.0s", "word": "liftkabel", "intensity": "80%", "fixtures": "Backdrop LED 2.6mm", "notes": "Trigger Unreal Engine virtual shaft drop animation" },
+      { "id": "SFX-003.0", "categoryId": "sfx", "code": "SFX 003.0", "name": "Hoge Druk Stoom Blast Podia R", "time": "1.5s", "word": "stoom ontsnapt", "intensity": "100%", "fixtures": "CO2 Jet 1 & 2", "notes": "Requires DMX safety arming key engaged" },
+      { "id": "LX-012.1", "categoryId": "lx", "code": "LX 012.1", "name": "Blackout Noodverlichting Rood", "time": "0.5s", "word": "stroom uit", "intensity": "90%", "fixtures": "RGBW Wash 201-208", "notes": "Instant drop on syllable 'uit'" },
+      { "id": "SND-004.0", "categoryId": "snd", "code": "SND 004.0", "name": "Machines Stop & Reverb Tail", "time": "4.0s", "word": "zwijgen", "intensity": "-12dB", "fixtures": "Surround PA", "notes": "Hard cutoff with room reverb" },
+      { "id": "STG-001.0", "categoryId": "stg", "code": "STG 001.0", "name": "Trek 4 Zakt met Stalen Schot", "time": "8.0s", "word": "doek en rode gloed", "intensity": "0.8 m/s", "fixtures": "Winch Motor 4", "notes": "Confirm clearance with stage crew" },
+      { "id": "CALL-001.0", "categoryId": "sm", "code": "CALL 001.0", "name": "Stand-by Zaal Dimmen", "time": "5.0s", "word": "Zaalverlichting", "intensity": "N/A", "fixtures": "House Lights", "notes": "Audio chime to foyer" }
+    ]
+  },
+  "instructions_to_main_agent": [
+    "Use pure React JS (.js / .jsx) with Tailwind CSS classes and existing Lucide React icons.",
+    "Implement the full interactive experience: Start Screen (Productions library), Script Workstation with 3 panels (Left Category Tree, Centre Script Viewer, Right Mark Inspector), and Bottom Show Bar.",
+    "Ensure the Category System rigorously applies: EVERY badge or tag must show both an Icon + Label text + Color badge (never raw color alone).",
+    "Provide a working toggle for Dutch (default) and English interface language, plus Dark Cinematic (default) and Light Rehearsal mode.",
+    "Enable interactive Mark editing: selecting a Mark highlights it across the Script, the Left Tree, and loads its full properties into the Right Inspector.",
+    "Provide working dialogs: Import Wizard (with sample column mapper), Renumber / Categories Preview dialog (with live preview of renumbered cues), and Export Dialog (PDF/XLSX/GrandMA export options with toast feedback).",
+    "Include the Annotation Toolbar (Select, Pen, Highlighter, Arrow, Rectangle, Text note) with working toggle states.",
+    "Include data-testid attributes on all buttons, inputs, tabs, and mark items for end-to-end test verification."
+  ],
+  "UNIVERSAL GUIDELINES FOR MAIN AGENT": {
+    "look_and_feel": "Pro studio console software (similar to ETC Eos, QLab, Vectorworks Spotlight, GrandMA3 onPC) infused with Painting with Light's signature refined dark elegance.",
+    "contrast": "Strict high-contrast WCAG AA compliance. White and pale slate text on deep slate/black background; crisp dark typography in Light Rehearsal mode.",
+    "spacing": "Dense, utilitarian, zero wasted space in toolbars and inspectors, but generous breathing room and legible typography for the script reading area.",
+    "testing_requirement": "Every clickable and key input element must carry descriptive data-testid attributes."
+  }
+}

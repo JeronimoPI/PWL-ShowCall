@@ -1,0 +1,27 @@
+import axios from "axios";
+import { toast } from "sonner";
+
+export const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
+export const http = axios.create({ baseURL: API });
+
+export const errMsg = (e, t = (s) => s) => {
+  const d = e?.response?.data?.detail;
+  if (d?.code) return `${d.code} · ${t(d.message.split(":")[0])}${d.message.includes(":") ? ":" + d.message.split(":").slice(1).join(":") : ""}`;
+  return `ERR_0x10FF · ${e?.message || "Unknown error"}`;
+};
+
+export const notifyError = (e, t) => toast.error(errMsg(e, t));
+
+export async function downloadBlob(path, params, fallbackName) {
+  const res = await http.get(path, { params, responseType: "blob" });
+  const cd = res.headers["content-disposition"] || "";
+  const name = decodeURIComponent((cd.match(/filename="?([^";]+)"?/) || [])[1] || fallbackName);
+  const url = URL.createObjectURL(res.data);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+
+export const fileUrl = (sid) => `${API}/scripts/${sid}/file`;

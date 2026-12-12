@@ -1,0 +1,151 @@
+import os
+import re
+import uuid
+from datetime import datetime, timezone
+from pathlib import Path
+from dotenv import load_dotenv
+from fastapi import HTTPException
+from motor.motor_asyncio import AsyncIOMotorClient
+
+ROOT_DIR = Path(__file__).parent
+load_dotenv(ROOT_DIR / '.env')
+
+client = AsyncIOMotorClient(os.environ['MONGO_URL'])
+db = client[os.environ['DB_NAME']]
+DATA_DIR = Path(os.environ['DATA_DIR'])
+FILES_DIR = DATA_DIR / 'files'
+FILES_DIR.mkdir(parents=True, exist_ok=True)
+
+ERRORS = {
+    "ERR_0x1001": (404, "Not found"),
+    "ERR_0x1002": (409, "Duplicate cue number in category"),
+    "ERR_0x1003": (423, "Mark number is locked"),
+    "ERR_0x1004": (415, "Unsupported file format"),
+    "ERR_0x1005": (422, "Required field missing"),
+    "ERR_0x1006": (401, "Wrong or missing package password"),
+    "ERR_0x1007": (403, "Module disabled for this production"),
+    "ERR_0x1008": (409, "Module dependency not satisfied"),
+    "ERR_0x1009": (409, "Category still has Marks"),
+    "ERR_0x100A": (422, "Invalid number format"),
+    "ERR_0x100B": (501, "OCR engine not installed"),
+    "ERR_0x100C": (422, "Could not parse import file"),
+}
+
+MODULE_DEPS = {"adapters": ["data_import"], "ocr": ["scripts"]}
+DEFAULT_MODULES = {"scripts": True, "annotations": True, "data_import": True, "adapters": True, "export": True, "ocr": False}
+
+
+def fail(code: str, extra: str = ""):
+    status, msg = ERRORS[code]
+    raise HTTPException(status_code=status, detail={"code": code, "message": f"{msg}{': ' + extra if extra else ''}"})
+
+
+def now() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def new_id() -> str:
+    return str(uuid.uuid4())
+
+
+async def get_or_404(coll: str, _id: str) -> dict:
+    doc = await db[coll].find_one({"id": _id}, {"_id": 0})
+    if not doc:
+        fail("ERR_0x1001", f"{coll}/{_id}")
+    return doc
+
+
+async def audit(production_id, action, entity, entity_id, detail=""):
+    await db.audit.insert_one({"id": new_id(), "production_id": production_id, "action": action, "entity": entity,
+                               "entity_id": entity_id, "detail": str(detail)[:500], "user": "local", "at": now()})
+
+
+def parse_number(s):
+    if s is None or str(s).strip() == "":
+        return None
+    m = re.fullmatch(r"\s*[A-Za-z]*\s*0*(\d+)(?:\.(\d+))?\s*", str(s))
+    if not m:
+        fail("ERR_0x100A", str(s))
+    return int(m.group(1)), (int(m.group(2)) if m.group(2) is not None else None)
+
+
+def fmt_number(cat: dict, major, minor) -> str:
+    if major is None:
+        return f"{cat['prefix']} —"
+    pad = int(cat.get("padding", 3))
+    s = f"{cat['prefix']} {int(major):0{pad}d}"
+    return s + (f".{minor}" if minor is not None else "")
+
+
+def sort_key(anchor: dict, blocks_index: dict) -> float:
+    t = anchor.get("type")
+    if t == "text":
+        b = blocks_index.get(anchor.get("block_id"))
+        if b is None:
+            return 1e12
+        return b["page"] * 1_000_000 + b["i"] * 100 + min(int(anchor.get("start", 0)), 99)
+    if t == "point":
+        return int(anchor.get("page", 1)) * 1_000_000 + float(anchor.get("y", 0)) * 999_000
+    return 1e12
+
+
+async def blocks_index_for(script_id):
+    if not script_id:
+        return {}
+    s = await db.scripts.find_one({"id": script_id}, {"_id": 0, "blocks": 1})
+    return {b["id"]: {"page": b["page"], "i": i} for i, b in enumerate((s or {}).get("blocks", []))}
+
+
+async def ensure_unique(cat, major, minor, exclude_id=None):
+    if major is None:
+        return
+    q = {"category_id": cat["id"], "major": major, "minor": minor}
+    if exclude_id:
+        q["id"] = {"$ne": exclude_id}
+    if await db.marks.find_one(q, {"_id": 1}):
+        fail("ERR_0x1002", fmt_number(cat, major, minor))
+
+
+async def next_number(cat):
+    last = await db.marks.find({"category_id": cat["id"], "major": {"$ne": None}}, {"_id": 0, "major": 1}).sort("major", -1).limit(1).to_list(1)
+    if not last:
+        return int(cat.get("start", 1)), None
+    step = int(cat.get("step", 1)) or 1
+    return last[0]["major"] + step, None
+
+
+def apply_fields(cat, fields: dict, creating: bool):
+    out = dict(fields or {})
+    for f in cat.get("fields", []):
+        if creating and f["key"] not in out and f.get("default") not in (None, ""):
+            out[f["key"]] = f["default"]
+        if f.get("required") and out.get(f["key"]) in (None, "", []):
+            fail("ERR_0x1005", f["label"])
+    return out
+
+
+async def production_counts(pid):
+    return {
+        "scripts": await db.scripts.count_documents({"production_id": pid}),
+        "marks": await db.marks.count_documents({"production_id": pid}),
+        "categories": await db.categories.count_documents({"production_id": pid}),
+    }
+
+
+async def snapshot(pid) -> dict:
+    prod = await get_or_404("productions", pid)
+    out = {"production": prod}
+    for coll in ("categories", "scripts", "marks", "annotations"):
+        out[coll] = await db[coll].find({"production_id": pid}, {"_id": 0}).to_list(100000)
+    return out
+
+
+async def create_restore_point(pid, label, auto=True):
+    snap = await snapshot(pid)
+    rp = {"id": new_id(), "production_id": pid, "label": label, "auto": auto, "at": now(), "data": snap,
+          "counts": {k: len(v) for k, v in snap.items() if isinstance(v, list)}}
+    await db.restore_points.insert_one(rp)
+    olds = await db.restore_points.find({"production_id": pid, "auto": True}, {"_id": 0, "id": 1}).sort("at", -1).skip(20).to_list(1000)
+    if olds:
+        await db.restore_points.delete_many({"id": {"$in": [o["id"] for o in olds]}})
+    return rp["id"]
