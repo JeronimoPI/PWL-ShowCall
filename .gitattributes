@@ -1,0 +1,27 @@
+# Default: normalise text to LF in the repository; working-tree line endings follow the platform.
+* text=auto
+
+# Signed / hashed payloads must be byte-identical on every OS (plugin signatures hash plugin.py bytes; fixtures are exact test inputs).
+tests/fixtures/** -text
+backend/release_keys.json -text
+*.sig -text
+
+# Shell scripts must keep LF (run by bash on Windows runners too).
+*.sh text eol=lf
+
+# Binary assets: never convert.
+*.pdf binary
+*.docx binary
+*.xlsx binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.ico binary
+*.icns binary
+*.ssm binary
+*.ssmx binary
+*.db binary
+
+# Pinned lockfiles: byte-exact so --frozen-lockfile sees identical input on every runner.
+*.pinned -text
+yarn.lock -text

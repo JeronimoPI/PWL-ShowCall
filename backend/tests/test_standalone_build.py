@@ -46,10 +46,10 @@ def test_lockfiles_referenced_by_workflow_are_tracked_in_git():
 
 def test_pinned_ci_lockfiles_match_lockfiles():
     for d in ("frontend", "desktop"):
-        ci, lock = Path(ROOT) / d / "yarn-ci.lock", Path(ROOT) / d / "yarn.lock"
-        assert ci.exists(), f"{d}/yarn-ci.lock missing: CI would resolve unpinned versions"
+        ci, lock = Path(ROOT) / d / "yarn.lock.pinned", Path(ROOT) / d / "yarn.lock"
+        assert ci.exists(), f"{d}/yarn.lock.pinned missing: CI would resolve unpinned versions"
         if lock.exists():
-            assert ci.read_bytes() == lock.read_bytes(), f"{d}/yarn-ci.lock is stale: cp {d}/yarn.lock {d}/yarn-ci.lock"
+            assert ci.read_bytes() == lock.read_bytes(), f"{d}/yarn.lock.pinned is stale: cp {d}/yarn.lock {d}/yarn.lock.pinned"
 
 
 def test_installer_icons_referenced_by_electron_builder_exist():

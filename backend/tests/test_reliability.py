@@ -224,3 +224,40 @@ def test_load_concurrent_live_actions_and_chat(tmp_path):
         assert p95 < 2.0
     finally:
         n.p.terminate()
+
+
+def test_t22_plugin_signature_is_byte_exact_and_rejects_tampering(tmp_path, monkeypatch):
+    """Signature covers name, version and SHA-256 of the exact plugin.py bytes — on every OS. Any modification is rejected."""
+    import os
+    import sys
+    sys.path.insert(0, ROOT + "/backend")
+    os.environ.setdefault("DATA_DIR", str(tmp_path / "data"))
+    os.environ.setdefault("STORE", "sqlite")
+    import reliability
+    fixtures = Path(ROOT) / "tests" / "fixtures" / "plugins"
+    for f in fixtures.glob("*/plugin.py"):
+        assert b"\r\n" not in f.read_bytes(), f"{f} has CRLF: git converted a signed fixture (.gitattributes must keep tests/fixtures -text)"
+
+    def variant(name, code=None, manifest=None):
+        d = tmp_path / "plugins" / name
+        shutil.copytree(fixtures / "upper", d)
+        if code is not None:
+            (d / "plugin.py").write_bytes(code(d / "plugin.py"))
+        if manifest is not None:
+            m = json.loads((d / "manifest.json").read_text(encoding="utf-8"))
+            manifest(m)
+            (d / "manifest.json").write_text(json.dumps(m), encoding="utf-8")
+    other = Ed25519PrivateKey.generate()
+    variant("a_original")
+    variant("b_crlf", code=lambda p: p.read_bytes().replace(b"\n", b"\r\n"))
+    variant("c_bom", code=lambda p: b"\xef\xbb\xbf" + p.read_bytes())
+    variant("d_appended", code=lambda p: p.read_bytes() + b"\nimport socket\n")
+    variant("e_unsigned", manifest=lambda m: m.pop("signature"))
+    variant("f_version", manifest=lambda m: m.update(version="9.9.9"))
+    variant("g_foreign_key", manifest=lambda m: m.update(signature=base64.b64encode(other.sign(json.dumps(
+        {"name": m["name"], "version": m["version"], "sha256": "0" * 64}, sort_keys=True).encode())).decode()))
+    variant("h_garbage_sig", manifest=lambda m: m.update(signature="not-base64!!"))
+    monkeypatch.setattr(reliability, "PLUGIN_DIR", tmp_path / "plugins")
+    signed = {Path(p["path"]).name: p["signed"] for p in reliability._plugins()}
+    assert signed == {"a_original": True, "b_crlf": False, "c_bom": False, "d_appended": False, "e_unsigned": False,
+                      "f_version": False, "g_foreign_key": False, "h_garbage_sig": False}

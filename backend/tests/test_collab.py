@@ -5,6 +5,7 @@ from tests._paths import ROOT
 import asyncio
 import json
 import os
+import time
 import uuid
 import pytest
 import requests
@@ -202,6 +203,68 @@ def test_t03_websocket_live_event(prod, cats, script, light):
                     return ev
     ev = asyncio.run(run())
     assert ev["action"] == "create" and ev["category_id"] == cats["LX"]["id"]
+
+
+def _subs(prod):
+    r = S.get(f"{API}/productions/{prod['id']}/ws-subscribers")
+    return r.json()["count"] if r.status_code == 200 else None  # hook only on test hosts (SSM_TEST_HOOKS=1)
+
+
+def _wait_subs(prod, want):
+    t0 = time.monotonic()
+    while time.monotonic() - t0 < 5:
+        if _subs(prod) in (None, want):
+            return True
+        time.sleep(0.1)
+    return False
+
+
+def test_websocket_normal_and_abrupt_disconnect_release_the_subscriber(prod, cats, script):
+    wsurl = API.replace("https://", "wss://").replace("http://", "ws://") + f"/productions/{prod['id']}/ws?after=999999999"
+    base = _subs(prod) or 0
+
+    async def ready(ws):
+        while json.loads(await asyncio.wait_for(ws.recv(), 10))["action"] != "ready":
+            pass
+
+    async def normal():
+        async with websockets.connect(wsurl, open_timeout=15) as ws:
+            await ready(ws)
+            assert _subs(prod) in (None, base + 1)
+        # close frame sent; the server must release it without waiting for the next event or ping
+    asyncio.run(normal())
+    assert _wait_subs(prod, base)
+
+    async def abrupt():
+        ws = await websockets.connect(wsurl, open_timeout=15)
+        await ready(ws)
+        ws.transport.abort()  # no close frame: crashed client / pulled cable
+    asyncio.run(abrupt())
+    mk(prod, script, cats["LX"], "after-abort")  # server sends to nobody / handles the race without error
+    assert _wait_subs(prod, base)
+    assert S.get(f"{API}/productions/{prod['id']}/events", params={"tail": True}).status_code == 200  # host healthy
+
+
+def test_websocket_reconnect_resumes_in_order_without_duplicates(prod, cats, script):
+    ws_base = API.replace("https://", "wss://").replace("http://", "ws://") + f"/productions/{prod['id']}/ws"
+    last = S.get(f"{API}/productions/{prod['id']}/events", params={"tail": True}).json()["last_seq"]
+
+    async def collect(after, n):
+        got = []
+        async with websockets.connect(f"{ws_base}?after={after}", open_timeout=15) as ws:
+            while len(got) < n:
+                ev = json.loads(await asyncio.wait_for(ws.recv(), 10))
+                if "seq" in ev:
+                    got.append(ev)
+        return got
+    first = [mk(prod, script, cats["LX"], f"r{i}")["id"] for i in range(3)]
+    a = asyncio.run(collect(last, 3))
+    assert [e["entity_id"] for e in a] == first
+    second = [mk(prod, script, cats["LX"], f"s{i}")["id"] for i in range(2)]
+    b = asyncio.run(collect(a[-1]["seq"], 2))  # reconnect from the last seen seq
+    assert [e["entity_id"] for e in b] == second
+    seqs = [e["seq"] for e in a + b]
+    assert seqs == sorted(seqs) and len(set(seqs)) == 5
 
 
 # ---------- T05 / F05 ----------

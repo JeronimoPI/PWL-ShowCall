@@ -4,6 +4,7 @@ import asyncio
 import os
 from typing import Optional
 from fastapi import APIRouter, Depends, Query, WebSocket, WebSocketDisconnect
+from starlette.websockets import WebSocketState
 from fastapi.responses import Response
 from pydantic import BaseModel
 from core import db, now, new_id, get_or_404, audit, fail, SUBSCRIBERS, DATA_DIR
@@ -279,7 +280,7 @@ async def revoke_device(did: str, production_id: str = Query(...)):
     d = await get_or_404("devices", did)
     await db.devices.update_one({"id": did}, {"$set": {"revoked_at": now()}})
     await audit(production_id, "revoke", "device", did, d["name"])
-    for qs in SUBSCRIBERS.values():
+    for qs in list(SUBSCRIBERS.values()):
         for q in list(qs):
             if getattr(q, "device_id", None) == did:
                 q.put_nowait({"action": "revoked"})
@@ -326,6 +327,7 @@ async def events_ws(ws: WebSocket, pid: str, after: int = 0):
     q = asyncio.Queue()
     q.device_id = p.get("device_id") if p else None
     SUBSCRIBERS.setdefault(pid, set()).add(q)
+    gone = asyncio.create_task(_until_disconnect(ws))  # notices a client close at once instead of on the next send
     try:
         readable = await readable_categories(pid)
         backlog = await db.events.find({"production_id": pid, "seq": {"$gt": after}}, {"_id": 0}).sort("seq", 1).limit(2000).to_list(2000)
@@ -334,11 +336,15 @@ async def events_ws(ws: WebSocket, pid: str, after: int = 0):
                 await ws.send_json(e)
         await ws.send_json({"action": "ready", "server_time": now()})
         while True:
-            try:
-                ev = await asyncio.wait_for(q.get(), timeout=20)
-            except asyncio.TimeoutError:
+            get = asyncio.create_task(q.get())
+            done, _ = await asyncio.wait({get, gone}, timeout=20, return_when=asyncio.FIRST_COMPLETED)
+            if get not in done:
+                get.cancel()  # Queue.get is cancellation-safe: no event is lost
+                if gone in done:
+                    return
                 await ws.send_json({"action": "ping", "server_time": now()})
                 continue
+            ev = get.result()
             if ev.get("action") == "revoked":
                 await ws.send_json(ev)
                 await ws.close(code=4401)
@@ -352,10 +358,32 @@ async def events_ws(ws: WebSocket, pid: str, after: int = 0):
                     readable = await readable_categories(pid)
             if await visible_event(ev, readable):
                 await ws.send_json(ev)
-    except (WebSocketDisconnect, RuntimeError, ConnectionClosed):
-        pass
+    except (WebSocketDisconnect, ConnectionClosed):
+        pass  # normal close or close/send race
+    except RuntimeError:
+        if WebSocketState.DISCONNECTED not in (ws.client_state, ws.application_state):
+            raise  # not a disconnect: surface it
     finally:
-        SUBSCRIBERS.get(pid, set()).discard(q)
+        gone.cancel()
+        subs = SUBSCRIBERS.get(pid)
+        if subs is not None:
+            subs.discard(q)
+            if not subs:
+                SUBSCRIBERS.pop(pid, None)
+
+
+async def _until_disconnect(ws: WebSocket):
+    try:
+        while (await ws.receive())["type"] != "websocket.disconnect":
+            pass
+    except (WebSocketDisconnect, ConnectionClosed, RuntimeError):
+        pass
+
+
+if os.environ.get("SSM_TEST_HOOKS") == "1":
+    @router.get("/productions/{pid}/ws-subscribers")
+    async def ws_subscribers(pid: str):  # test hook only: proves disconnected clients are released
+        return {"count": len(SUBSCRIBERS.get(pid, ()))}
 
 
 # ---------- LAN ----------

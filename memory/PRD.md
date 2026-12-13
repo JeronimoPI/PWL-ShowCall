@@ -107,6 +107,12 @@ PWL designers/programmers (LX, video, audio, SFX, motion, deco), stage managers/
 
 ## Dec 2026 — Build fix re-reported
 - GitHub still ran the old workflow (repo not yet saved to GitHub). Local workflow never installs requirements.txt.
-- Added committed pinned lockfiles frontend/yarn-ci.lock, desktop/yarn-ci.lock (platform doesn't commit yarn.lock); CI copies them.
+- Added committed pinned lockfiles frontend/yarn.lock.pinned, desktop/yarn.lock.pinned (platform doesn't commit yarn.lock); CI copies them.
 - Added missing desktop/build/icon.icns + icon.ico (electron-builder would fail on win/mac); checksums include .msi; WS ConnectionClosed caught.
 - Clean-clone replay of workflow on Linux: install OK, pip check OK, 123 host tests, frontend/desktop builds, PyInstaller, binary 99 API tests, Electron smoke, pack — all pass. testing agent iteration_14 pass. Real Windows/macOS runners still unverified.
+
+## Dec 2026 — Windows CI fixes
+- Root causes: autocrlf changed signed plugin fixtures (fixed via .gitattributes, byte-exact signing kept); i18n scripts used /tmp + bare-path ESM import (load-dicts.mjs, os.tmpdir, pathToFileURL); WS disconnect handled promptly (collab.events_ws + _until_disconnect, SSM_TEST_HOOKS ws-subscribers hook).
+- Pinned lockfiles renamed to yarn.lock.pinned (platform skipped yarn-ci.lock).
+- Simulated Windows checkout (autocrlf=true clone): ci_host_tests 126 passed; preview 138 passed/1 skipped.
+- Pending: real Windows GitHub run (GitHub connector not yet connected), commit SHA verification.

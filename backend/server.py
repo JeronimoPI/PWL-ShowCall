@@ -1224,7 +1224,7 @@ if os.environ.get("UI_DIR"):
             c = cand.resolve()
             if path and c.is_file() and _ui in c.parents:
                 return FileResponse(c, headers={"Cache-Control": "no-cache"} if c.name in ("sw.js", "index.html") else {})
-        html = (_ui / "index.html").read_text().replace("<head>", '<head><meta name="ssm-api" content="same-origin">', 1)
+        html = (_ui / "index.html").read_text(encoding="utf-8").replace("<head>", '<head><meta name="ssm-api" content="same-origin">', 1)
         return Response(html, media_type="text/html", headers={"Cache-Control": "no-cache"})
 app.add_middleware(CORSMiddleware, allow_credentials=True, allow_origins=os.environ.get('CORS_ORIGINS', '*').split(','),
                    allow_methods=["*"], allow_headers=["*"])

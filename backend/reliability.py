@@ -23,7 +23,7 @@ from core import db, now, new_id, fail, DATA_DIR
 
 router = APIRouter(prefix="/api", dependencies=[Depends(resolve_principal)])
 peer = APIRouter(prefix="/api/cluster/peer")  # node-to-node, authenticated by the shared cluster secret only
-KEYS = json.loads((Path(__file__).with_name("release_keys.json")).read_text())["ed25519"]
+KEYS = json.loads((Path(__file__).with_name("release_keys.json")).read_text(encoding="utf-8"))["ed25519"]
 APP_VERSION = "0.6.0"
 HOOKS: dict = {}  # set by server.py: snapshot, clone_production, create_backup (avoids importing server as a module)
 
@@ -31,8 +31,8 @@ HOOKS: dict = {}  # set by server.py: snapshot, clone_production, create_backup 
 def node_id():
     f = DATA_DIR / "node_id"
     if not f.exists():
-        f.write_text(new_id())
-    return f.read_text().strip()
+        f.write_text(new_id(), encoding="utf-8")
+    return f.read_text(encoding="utf-8").strip()
 
 
 async def cluster():
@@ -329,7 +329,7 @@ RUNNER = Path(__file__).with_name("plugin_runner.py")
 def _plugins():
     out = []
     for d in sorted(PLUGIN_DIR.glob("*/manifest.json")) if PLUGIN_DIR.exists() else []:
-        m = json.loads(d.read_text())
+        m = json.loads(d.read_text(encoding="utf-8"))
         code = (d.parent / m.get("entry", "plugin.py")).read_bytes()
         sig_ok = verify(json.dumps({"name": m["name"], "version": m["version"], "sha256": hashlib.sha256(code).hexdigest()}, sort_keys=True).encode(), m.get("signature", ""))
         out.append({**{k: m.get(k) for k in ("name", "version", "description", "permissions")}, "signed": sig_ok, "path": str(d.parent)})
