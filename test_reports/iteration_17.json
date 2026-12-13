@@ -1,0 +1,25 @@
+{
+  "summary": "Checked the root cause and fix of the Windows CI failure in test_reliability.py::test_load_concurrent_live_actions_and_chat. Reproduced it on Linux with a temporary script that started real host processes through the test's Node helper. With the OLD logic and the dup jobs run first, the 'act' request for mids[0] (fresh op id) returned 409 ERR_0x1041, because a mark already in standby cannot move to standby again. That 409 is exactly what the old assertion on res[:len(mids)] rejected. In Linux order (acts first) the act returned 200. All 20 dups then returned 409 (not replayed), but the old test never checked them. With the NEW logic (the mids[0] act and its dups share one operation_id) in dups-first order: 0 non-200 and 11/11 standby events. The new test passed 10 out of 10 runs (p95 27-77 ms, max 92 ms, 181 requests). Full host suite: 126 passed. Desktop: yarn test 7/7 pass; sender_fuzz 52 cases, 0 unexpected. git diff 115f936..HEAD changes only backend/tests/test_reliability.py (plus .emergent metadata). showlive.py is unchanged. Mutation check on a /tmp copy: removing the 'if prev' replay makes the new test fail (20 dup 409s). Removing the per-session asyncio lock is NOT caught in 3 runs; the old test did not catch it either. Real Windows runner not reachable.",
+  "backend_issues": {"critical": [], "minor": [
+    {"endpoint": "tests/test_reliability.py load test", "issue": "The per-session lock in session_action is not exercised: removing it still passed 3/3 runs, most likely because the SQLite store serialises requests. This is not a regression, since the old test did not exercise it either. For explicit race coverage, consider a unit test that awaits a delay between find_one and insert_one."}
+  ]},
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": ["/app/backend/tests/test_reliability.py", "/app/scripts/ci_host_tests.py", "/app/desktop/test/desktop.test.js", "/app/desktop/test/sender_fuzz.js"],
+  "action_items": [
+    "Push and confirm on the GitHub windows-latest job",
+    "Optional: add a deterministic concurrency test for the session_action lock"
+  ],
+  "critical_code_review_comments": [
+    "The new test is stricter than the old one. It asserts 200 on ALL 181 requests (the old test skipped the 20 dups, which were in fact silently returning 409 rather than being replayed), and it now really proves replay of the same operation_id. The shuffle removes any dependence on order.",
+    "The safety assertions are kept: exactly len(mids) standby events, strictly increasing unique seqs, at least 150 chat messages, p95 < 2 s.",
+    "random.shuffle is unseeded, so a failure cannot be replayed exactly. The failure message lists the bad jobs, which is enough for diagnosis.",
+    "A failed _apply is not stored in live_ops, so retrying with the same operation_id after a 409 runs again. This is consistent with the intended design (only successes are idempotent)."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "100%", "frontend": "N/A (skipped per request)"},
+  "seed_data_creation": "none (tests use temp host processes in tmp_path; the scratch repro file was deleted)",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Load test: cd /app/backend && env -i PATH=/usr/bin:/bin HOME=/tmp /root/ghv/bin/python -m pytest tests/test_reliability.py -k load -n 0 -q -s. Full suite: scripts/ci_host_tests.py -> 126 passed. Windows is still unverified until a GitHub run passes.",
+  "rca of the issue": "Old jobs: ('act', mids[0]) used a fresh op id, and 20 ('dup', mids[0]) shared a different op id. Both are standby requests on the same mark. Whichever ran first moved the mark to standby. Every later request with a different op id hit FROM['standby']={'pending'} and got 409 ERR_0x1041. On Linux the executor usually ran the act first, so only the dups (which were not asserted) got 409. On Windows the scheduling differed, a dup won, and the asserted act got 409, so the test failed at line 218. Reproduced deterministically on Linux by running dups first. Fix: one shared operation_id for every mids[0] request, so exactly one is applied and the rest are replayed with 200. Jobs are shuffled and every request is asserted."
+}

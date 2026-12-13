@@ -117,3 +117,4 @@ PWL designers/programmers (LX, video, audio, SFX, motion, deco), stage managers/
 - Simulated Windows checkout (autocrlf=true clone): ci_host_tests 126 passed; preview 138 passed/1 skipped.
 - Pending: real Windows GitHub run (GitHub connector not yet connected), commit SHA verification.
 - Windows desktop start fix: desktop/ipc.js path-based trustedSender (win32 drive/UNC, case-insensitive on Windows), smoke ok requires app:info, NSIS-only Windows installer, sender fuzz (52 cases) in yarn test. testing agent iteration_16 pass. Awaiting real GitHub Windows run after Save to GitHub.
+- Dec 13: Windows run 49157044066 failed only on load test (test race, dup op vs act op on same mark → valid 409). Test fixed (shared op id + shuffle). 126 host tests pass; iteration_17 pass. Awaiting Save to GitHub + real Windows run.
