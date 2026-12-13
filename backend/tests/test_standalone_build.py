@@ -41,3 +41,11 @@ def test_lockfiles_referenced_by_workflow_are_tracked_in_git():
     for lf in ("frontend/yarn.lock", "desktop/yarn.lock"):
         if lf not in tracked:
             assert lf not in WF, f"workflow cache keys on untracked {lf}"
+
+
+def test_pinned_ci_lockfiles_match_lockfiles():
+    for d in ("frontend", "desktop"):
+        ci, lock = Path(ROOT) / d / "yarn-ci.lock", Path(ROOT) / d / "yarn.lock"
+        assert ci.exists(), f"{d}/yarn-ci.lock missing: CI would resolve unpinned versions"
+        if lock.exists():
+            assert ci.read_bytes() == lock.read_bytes(), f"{d}/yarn-ci.lock is stale: cp {d}/yarn.lock {d}/yarn-ci.lock"

@@ -316,8 +316,11 @@ def test_t03_queued_edit_requires_revision_and_legacy_marks_migrated(prod, cats,
 
 
 def test_t05_fuzzy_candidate_snaps_to_word_boundaries():
+    import os
     import sys
     sys.path.insert(0, ROOT + "/backend")
+    os.environ.setdefault("DATA_DIR", "/tmp/ssm-test-data")
+    os.environ.setdefault("STORE", "sqlite")
     from versions import match_anchor
     r = match_anchor({"type": "text", "quote": "Opa, waarom is het", "prefix": "LOTTE: ", "suffix": " hier"},
                      [{"id": "b1", "text": "LOTTE: Opaatje, waarom is het altijd zo donker hier?"}])

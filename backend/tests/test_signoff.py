@@ -16,6 +16,7 @@ from pypdf import PdfReader
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 os.environ.setdefault("DATA_DIR", "/tmp/ssm-test-data")
+os.environ.setdefault("STORE", "sqlite")
 BASE = (os.environ.get("SSM_API_BASE") or "").rstrip("/")
 if not BASE:
     BASE = next(line.split("=", 1)[1].strip() for line in open(ROOT + "/frontend/.env") if line.startswith("REACT_APP_BACKEND_URL="))

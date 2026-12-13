@@ -66,12 +66,18 @@ jobs:
         shell: bash
         # --ignore-optional skips the Emergent preview-only dev-server plugins (never part of the production bundle).
         run: |
+          [ -f yarn.lock ] || cp yarn-ci.lock yarn.lock   # pinned copy is committed; exact versions on every runner
           yarn install --frozen-lockfile --ignore-optional
           yarn build
           if grep -l "emergentbase" build/static/js/*.js; then echo "Emergent dev tooling leaked into the bundle"; exit 1; fi
       - name: Desktop unit tests + prepare UI
         working-directory: desktop
-        run: yarn install --frozen-lockfile && yarn test && yarn prepare-ui
+        shell: bash
+        run: |
+          [ -f yarn.lock ] || cp yarn-ci.lock yarn.lock
+          yarn install --frozen-lockfile
+          yarn test
+          yarn prepare-ui
       - name: Offline desktop smoke (real Electron + bundled host)
         working-directory: desktop
         shell: bash
