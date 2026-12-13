@@ -24,7 +24,7 @@ export default function BrandPage() {
   const { branding, reload } = useBranding(pid);
   const [f, setF] = useState(null);
   const [extra, setExtra] = useState("");
-  useEffect(() => { if (branding) setF({ ...branding, terminology: branding.terminology || {} }); }, [branding]);
+  useEffect(() => { if (branding) setF((x) => (x ? { ...x, logo: branding.logo } : { ...branding, terminology: branding.terminology || {} })); }, [branding]);
   if (!f) return <div className="h-screen bg-background" data-testid="brand-page" />;
   const keys = [...new Set([...COMMON, ...L.flatMap((l) => Object.keys(f.terminology[l] || {}))])];
   const setTerm = (l, k, v) => setF({ ...f, terminology: { ...f.terminology, [l]: { ...(f.terminology[l] || {}), [k]: v } } });

@@ -33,22 +33,22 @@ export function TopBar() {
   const reviewCount = ws.marks.filter((m) => m.script_id === ws.sid && m.anchor_review).length;
   const popOut = () => ws.sid && window.open(`${window.location.protocol === "file:" ? window.location.href.split("#")[0] + "#" : ""}/p/${ws.pid}/s/${ws.sid}?solo=1`, `ssm-${ws.sid}-${Date.now()}`, "width=1100,height=900");
   return (
-    <header className="flex h-12 shrink-0 items-center gap-2 border-b bg-card/60 px-3 backdrop-blur" data-testid="top-bar">
+    <header className="flex h-12 shrink-0 items-center gap-2 overflow-x-auto overflow-y-hidden border-b bg-card/60 px-3 backdrop-blur [&>*]:shrink-0" data-testid="top-bar">
       <Link to="/" data-testid="back-to-library" className="flex items-center gap-1 text-muted-foreground hover:text-foreground"><ChevronLeft className="h-4 w-4" /><Logo compact /></Link>
       {branding?.logoUrl && <img src={branding.logoUrl} alt="" data-testid="production-logo" className="h-7 max-w-[120px] object-contain" />}
       <div className="mx-2 h-6 w-px bg-border" />
-      <button data-testid="production-settings-btn" onClick={() => setDlg("production")} className="max-w-[220px] truncate text-sm font-semibold hover:text-primary">{production?.name || "…"}</button>
+      <button data-testid="production-settings-btn" onClick={() => setDlg("production")} className="min-w-[60px] max-w-[220px] !shrink truncate text-sm font-semibold hover:text-primary">{production?.name || "…"}</button>
       {production?.sample && <span className="eyebrow !text-[hsl(var(--gold))]">{t("Sample")}</span>}
       <div className="mx-2 h-6 w-px bg-border" />
       <IconBtn tip={`${t("Undo")} ${history.undoLabel ? "· " + history.undoLabel : ""} (${s.shortcuts.undo})`} testid="undo-btn" disabled={!history.canUndo} onClick={ws.doUndo}><Undo2 className="h-4 w-4" /></IconBtn>
       <IconBtn tip={`${t("Redo")} ${history.redoLabel ? "· " + history.redoLabel : ""} (${s.shortcuts.redo})`} testid="redo-btn" disabled={!history.canRedo} onClick={ws.doRedo}><Redo2 className="h-4 w-4" /></IconBtn>
       <div className="mx-1 h-6 w-px bg-border" />
       <ToggleGroup type="single" size="sm" value={ws.view} onValueChange={(v) => v && ws.setView(v)}>
-        <ToggleGroupItem value="inline" data-testid="view-inline" className="h-8 px-2.5 text-xs">{t("Inline")}</ToggleGroupItem>
-        <ToggleGroupItem value="original" data-testid="view-original" className="h-8 px-2.5 text-xs">{t("Original")}</ToggleGroupItem>
+        <ToggleGroupItem value="inline" data-testid="view-inline" className="h-8 whitespace-nowrap px-2.5 text-xs">{t("Inline")}</ToggleGroupItem>
+        <ToggleGroupItem value="original" data-testid="view-original" className="h-8 whitespace-nowrap px-2.5 text-xs">{t("Original")}</ToggleGroupItem>
       </ToggleGroup>
       <Select value={ws.display} onValueChange={ws.setDisplay}>
-        <SelectTrigger className="h-8 w-[210px] text-xs" data-testid="display-mode-select"><SelectValue /></SelectTrigger>
+        <SelectTrigger className="h-8 w-[170px] text-xs" data-testid="display-mode-select"><SelectValue /></SelectTrigger>
         <SelectContent>
           {["auto", "inline", "margin", "highlight", "mixed"].map((m) => <SelectItem key={m} value={m}>{t(`display.${m}`)}</SelectItem>)}
         </SelectContent>
@@ -66,20 +66,20 @@ export function TopBar() {
       <IconBtn tip={t("Open script in new window")} testid="popout-btn" onClick={popOut}><ExternalLink className="h-4 w-4" /></IconBtn>
       <IconBtn tip={t("Fullscreen")} testid="fullscreen-btn" onClick={ws.fullscreen}><Maximize className="h-4 w-4" /></IconBtn>
       <div className="mx-1 h-6 w-px bg-border" />
-      <Button variant="ghost" size="sm" className="h-8 text-xs" data-testid="categories-btn" onClick={() => setDlg("categories")}><Tags className="mr-1.5 h-4 w-4" />{t("Categories")}</Button>
-      <Button variant="ghost" size="sm" className="h-8 text-xs" data-testid="import-btn" onClick={() => setDlg("import")}><Upload className="mr-1.5 h-4 w-4" />{t("Import")}</Button>
-      <Button size="sm" className="h-8 text-xs" data-testid="export-btn" onClick={() => setDlg("export")}><Download className="mr-1.5 h-4 w-4" />{t("Export")}</Button>
+      <Button variant="ghost" size="sm" className="h-8 text-xs" data-testid="categories-btn" title={t("Categories")} onClick={() => setDlg("categories")}><Tags className="h-4 w-4 2xl:mr-1.5" /><span className="hidden 2xl:inline">{t("Categories")}</span></Button>
+      <Button variant="ghost" size="sm" className="h-8 text-xs" data-testid="import-btn" title={t("Import")} onClick={() => setDlg("import")}><Upload className="h-4 w-4 2xl:mr-1.5" /><span className="hidden 2xl:inline">{t("Import")}</span></Button>
+      <Button size="sm" className="h-8 text-xs" data-testid="export-btn" title={t("Export")} onClick={() => setDlg("export")}><Download className="h-4 w-4 2xl:mr-1.5" /><span className="hidden 2xl:inline">{t("Export")}</span></Button>
       <Button variant="ghost" size="sm" className="h-8 text-xs" data-testid="versions-btn" disabled={!ws.sid} onClick={() => setDlg("versions")}>
-        {ws.script?.show_locked ? <Lock className="mr-1.5 h-4 w-4 text-destructive" /> : <GitBranch className="mr-1.5 h-4 w-4" />}{t("Versions")}
+        {ws.script?.show_locked ? <Lock className="mr-1.5 h-4 w-4 text-destructive" /> : <GitBranch className="h-4 w-4 2xl:mr-1.5" />}<span className="hidden 2xl:inline">{t("Versions")}</span>
         <span className="ml-1 font-mono text-[10px] text-muted-foreground" data-testid="script-version-label">v{ws.script?.version || 1}</span>
         {reviewCount > 0 && <span data-testid="review-badge" className="ml-1.5 rounded bg-[hsl(var(--gold))] px-1 font-mono text-[10px] text-black">{reviewCount}</span>}
       </Button>
-      <Button asChild variant="ghost" size="sm" className="h-8 text-xs" data-testid="plan-btn"><Link to={`/p/${ws.pid}/plan`}><CalendarClock className="mr-1.5 h-4 w-4" />{t("Planning")}</Link></Button>
-      <Button asChild variant="ghost" size="sm" className="h-8 text-xs" data-testid="intercom-btn"><Link to={`/p/${ws.pid}/intercom`}><MessagesSquare className="mr-1.5 h-4 w-4" />{t("Intercom")}</Link></Button>
-      <Button asChild variant="ghost" size="sm" className="h-8 text-xs" data-testid="ai-btn"><Link to={`/p/${ws.pid}/ai`}><Sparkles className="mr-1.5 h-4 w-4" />{t("AI")}</Link></Button>
-      <Button asChild variant="ghost" size="sm" className="h-8 text-xs" data-testid="brand-btn"><Link to={`/p/${ws.pid}/brand`}><Palette className="mr-1.5 h-4 w-4" />{t("Language & branding")}</Link></Button>
-      <Button asChild variant="ghost" size="sm" className="h-8 text-xs" data-testid="live-btn"><Link to={`/p/${ws.pid}/live`}><Radio className="mr-1.5 h-4 w-4" />{t("Live")}</Link></Button>
-      <Button variant="ghost" size="sm" className="h-8 text-xs" data-testid="collab-btn" onClick={() => setDlg("collab")}><Users className="mr-1.5 h-4 w-4" />{t("Team")}</Button>
+      <Button asChild variant="ghost" size="sm" className="h-8 w-8 p-0" data-testid="plan-btn"><Link to={`/p/${ws.pid}/plan`} title={t("Planning")} aria-label={t("Planning")}><CalendarClock className="h-4 w-4" /></Link></Button>
+      <Button asChild variant="ghost" size="sm" className="h-8 w-8 p-0" data-testid="intercom-btn"><Link to={`/p/${ws.pid}/intercom`} title={t("Intercom")} aria-label={t("Intercom")}><MessagesSquare className="h-4 w-4" /></Link></Button>
+      <Button asChild variant="ghost" size="sm" className="h-8 w-8 p-0" data-testid="ai-btn"><Link to={`/p/${ws.pid}/ai`} title={t("AI")} aria-label={t("AI")}><Sparkles className="h-4 w-4" /></Link></Button>
+      <Button asChild variant="ghost" size="sm" className="h-8 w-8 p-0" data-testid="brand-btn"><Link to={`/p/${ws.pid}/brand`} title={t("Language & branding")} aria-label={t("Language & branding")}><Palette className="h-4 w-4" /></Link></Button>
+      <Button asChild variant="ghost" size="sm" className="h-8 w-8 p-0" data-testid="live-btn"><Link to={`/p/${ws.pid}/live`} title={t("Live")} aria-label={t("Live")}><Radio className="h-4 w-4" /></Link></Button>
+      <Button variant="ghost" size="sm" className="h-8 text-xs" data-testid="collab-btn" title={t("Team")} onClick={() => setDlg("collab")}><Users className="h-4 w-4 2xl:mr-1.5" /><span className="hidden 2xl:inline">{t("Team")}</span></Button>
       <IconBtn tip={t("Production settings")} testid="production-dialog-btn" onClick={() => setDlg("production")}><SlidersHorizontal className="h-4 w-4" /></IconBtn>
       <IconBtn tip={t("Settings")} testid="settings-btn" onClick={() => setDlg("settings")}><Settings2 className="h-4 w-4" /></IconBtn>
       <span data-testid="offline-status" data-state={ws.live?.state} title={ws.live?.state === "live" ? t("Host connected · live changes on") : t("Host not reachable — showing last loaded data")}

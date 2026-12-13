@@ -1,0 +1,53 @@
+{
+  "summary": "Gate 5 frontend testing (desktop 1920 plus mobile 400x820) on the sample production c157581b. Passing: AI page default off state (pill 'AI uit — geen providerverkeer', run button disabled, off hint shown). AI settings: providers listed, OpenAI consent/key fields appear, key is write-only (type=password, placeholder '•••• 9876', value empty, API returns last4 only), Ollama 8.8.8.8 is rejected with ERR_0x1055 (NL and FR), AI can be turned on. Detect Marks with a selection of 2 blocks: 2 pending suggestions plus 1 'ongeldig' with no accept button. Mark count stayed at 11 until accept, then went to 12 with a text anchor in block p1-b8, and the edited title was kept. Reject works. Running the same request again shows 'uit cache' with 0/0 tokens. Translate to FR + accept fills LX 001 translations, and the inspector shows '(fr)'. The categorize, summarize, tasks and conflicts kinds all run, and the usage table and total cost render. Show isolation: during a show session ai-run returns 'ERR_0x1052 · AI is gepauzeerd tijdens een voorstelling'; the session was ended afterwards. Intercom: seeded channels shown, channel create works, an urgent message linked to a Mark shows author, dd-MM-yyyy HH:mm, DRINGEND, LX 001 and 'Gelezen door 1'. DND toggles. PTT goes uit → klaar → 'Spreekt…' while held → released → leave → uit, with no page errors and no ptt-failed. Mobile editor_lx: 6 tabs including Chat, Omroep shows 'Kanaal enkel lezen.' with no composer, and posting in Algemeen works. Branding: contrast/stage presets and the accent colour change CSS vars after save, logo upload shows brand-logo-preview and production-logo in the TopBar, logo delete works, NL Mark→Cue shows 'CUE' in the inspector. FR/DE switch the UI; dictionaries are complete (954 keys, 0 missing vs NL/EN), and error toasts keep the ERR_0x code. Export with lang=Français gives CSV with French headers and the French title for LX 001. Main failures: the TopBar now overflows even in NL at 1920px, and the paper preset does nothing in dark mode.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "PUT /api/productions/{pid}/ai/settings (ERR_0x1055)", "issue": "Error detail is always English ('Ollama address must be http://<loopback or LAN IP>:<port>'), even when the rest of the toast is NL/FR."},
+      {"endpoint": "POST /api/channels/{cid}/messages", "issue": "Messages from the owner have author 'local', while read receipts show 'Eigenaar/Owner'. The labels don't match."},
+      {"endpoint": "intercom / ai", "issue": "There is no delete route for messages or AI runs/usage ledger, so test data cannot be removed (see seed_data_creation)."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "TopBar (components/ws/TopBar.jsx)", "issue": "The header has no overflow handling after the new intercom/ai/brand buttons were added. NL without logo at 1920px: scrollWidth 2067 > 1920, so collab-btn, production-dialog-btn and settings-btn are off-screen and can't be reached. With a logo, or in FR (2215) or DE (2170), live-btn is also off-screen. At 1440px, plan/intercom/ai/brand/live/collab/settings are all unreachable. The production name button also shrinks to 0 width. Fix: icon-only buttons below about 2xl, an overflow '…' menu, or flex-wrap/min-w-0 with truncation.", "selector": "[data-testid='top-bar']", "priority": "HIGH"},
+      {"component": "AiSettings KeyField", "issue": "When you pick OpenAI (not yet saved) and save a key, reload() fetches the server settings again. Provider is still 'ollama' there, so the UI jumps back to Ollama and the masked key and consent switch disappear. The user has to pick OpenAI again to see '•••• 9876'. Fix: save the provider before saving the key, or keep the local provider when reloading.", "selector": "[data-testid='ai-key-save']", "priority": "MEDIUM"},
+      {"component": "Branding preset 'Papier (licht)'", "issue": "The CSS is html[data-preset='paper']:not(.dark), but the app runs in dark mode, so choosing paper + save changes nothing (vars stay the same as pwl). Contrast and stage are dark-only. Make paper switch to light theme, or show that it needs light mode.", "selector": "[data-testid='brand-preset-paper']", "priority": "MEDIUM"},
+      {"component": "Intercom read receipts", "issue": "'Gelezen door 2: ?, Eigenaar'. Intercom.jsx built the people map from m.name, but GET /members nests the name as m.user.name. FIXED by tester (m.user?.name || m.name). Not re-checked with a live member, because the TEST member was already deleted.", "selector": "[data-testid^='message-read-']", "priority": "LOW"},
+      {"component": "BrandPage", "issue": "Uploading or deleting a logo calls reload(). The useEffect then resets form state f from branding, so unsaved preset, accent or terminology edits are lost.", "selector": "[data-testid='brand-logo-input']", "priority": "LOW"},
+      {"component": "AiAssist cached run", "issue": "A cached rerun makes new 'pending' copies of suggestions that were already accepted. Accepting them again would create duplicate Marks. Accept also gives no toast or feedback beyond the status change.", "selector": "[data-testid^='ai-sug-accept-']", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Live start panel (DE)", "issues": ["mode.rehearsal and mode.practice are untranslated in i18n_de.json ('Rehearsal', 'Practice'). 'rehearsal' and 'practice' both translate to 'Probe', so default session names are ambiguous."]},
+      {"screen": "Workspace TopBar (FR)", "issues": ["The 'En ligne' (Inline) toggle wraps onto 2 lines."]},
+      {"screen": "AI settings (FR/DE)", "issues": ["The provider label 'Ollama (local model)' is not translated (comes from the backend label)."]},
+      {"screen": "AI status pill", "issues": ["During a show session the pill still says 'AI aan · Ollama' and the run button is enabled. The user only learns about the pause from the error toast; a 'gepauzeerd (show)' state would help."]},
+      {"screen": "FR export CSV", "issues": ["The category column stays English ('Lighting', 'Curtain'), not FR ('Lumière'). Custom field headers stay internal keys (fade, delay, trigger)."]},
+      {"screen": "Mobile chat 400x820", "issues": ["The PTT panel takes about 1/3 of the height and its disclaimer is cut off at the bottom nav. The message list area is small."]}
+    ]
+  },
+  "test_report_links": [],
+  "action_items": [
+    "HIGH: Fix TopBar overflow. It must fit at 1280–1920 in NL/EN/FR/DE, with and without a logo (overflow menu, icon-only buttons, or truncation).",
+    "Fix AiSettings: saving a key for an unsaved cloud provider must not switch the UI back to Ollama.",
+    "Make the 'paper' preset work (switch to light theme) or explain/disable it in dark mode.",
+    "Translate DE mode.rehearsal and mode.practice, and tell 'rehearsal' and 'practice' apart in DE.",
+    "Localise the ERR_0x1055 detail and the provider labels; use the same author label ('local' vs 'Eigenaar').",
+    "Optional: keep unsaved BrandPage edits when the logo changes; mark cached suggestions already accepted; translate category names in FR/DE exports."
+  ],
+  "critical_code_review_comments": [
+    "TopBar.jsx header is 'flex h-12 items-center gap-2' with no min-w-0, wrap or overflow fallback, and too many text buttons for 1920px.",
+    "AiSettings: KeyField reload() → load() overwrites local unsaved state (provider/model).",
+    "index.css:101 the paper preset only applies with :not(.dark), but there's no theme switch tied to the preset.",
+    "Intercom.jsx read the members' name from the wrong field (fixed).",
+    "BrandPage useEffect([branding]) resets the whole form after logo upload or delete."
+  ],
+  "updated_files": ["/app/frontend/src/pages/Intercom.jsx"],
+  "success_rate": {"backend": "not tested (frontend only)", "frontend": "~88% (main flows pass; TopBar overflow HIGH, key-save provider jump and paper preset MEDIUM)"},
+  "seed_data_creation": "Created and removed: TEST_AI Mark (deleted), FR translation on LX 001 (reset to {}), OpenAI test key (removed), TEST_Kanaal channel with its urgent message (channel deleted), TEST_Mobiel LX user and member (deleted). Still present, no delete API: message 'TEST_mobiel bericht' in Algemeen, ended show session '2026-12-13 voorstelling', 7 Ollama AI runs in the usage ledger ($0). Final state: AI enabled=false with provider ollama and no keys, branding preset pwl, no accent/logo, terminology {}, UI language Nederlands, no active sessions.",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Fake Ollama stand-in is on 127.0.0.1:11434 (scripts/fake_ollama.py). detect_marks gives 3 valid + 1 invalid per selection; translate covers the first 5 marks. Mobile pairing auto-opens the production after redeem (no mobile-prod click needed). To measure TopBar overflow use document.querySelector('[data-testid=top-bar]').scrollWidth vs clientWidth. Inspector translations are in a collapsed <details data-testid=inspector-translations>, and inspector-tr-<lang> are inputs. Main things to retest: TopBar fit at 1280/1440/1920 in all 4 languages with and without a logo, AI key save flow, paper preset.",
+  "rca of the issue": "TopBar overflow: gate 5 added three labelled buttons (Intercom, AI, Taal & huisstijl) to an already full non-wrapping flex header. The total intrinsic width is ~2067px in NL and ~2215px in FR, wider than 1920, and the header has no overflow strategy. Key-save provider jump: KeyField calls reload = AiSettings.load, which replaces local state s with the server copy, where provider was never saved."
+}

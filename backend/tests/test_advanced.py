@@ -133,6 +133,8 @@ def test_t14_suggestion_changes_nothing_until_accepted(prod, ollama):
     assert m["title"] == "AI cue edited" and m["anchor"]["block_id"] == blk["id"] and m["anchor"]["end"] > m["anchor"]["start"]
     assert len(S.get(f"{API}/productions/{prod['id']}/marks").json()) == before + 1
     assert code(S.post(f"{API}/ai/suggestions/{good['id']}/accept", json={})) == "ERR_0x1056"
+    again = S.post(f"{API}/productions/{prod['id']}/ai/runs", json={"kind": "detect_marks", "block_ids": [blk["id"]]}).json()
+    assert again["cached"] is True and [s["status"] for s in again["items"]].count("duplicate") == 1 and again["suggestions"] == 0
     bad = next(s for s in r["items"] if s["status"] == "invalid")
     assert code(S.post(f"{API}/ai/suggestions/{bad['id']}/accept", json={})) == "ERR_0x1056"
 

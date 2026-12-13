@@ -12,9 +12,9 @@ const Row = ({ label, hint, children }) => (
   <div className="grid gap-1 sm:grid-cols-[220px_1fr] sm:items-start"><div><p className="text-sm">{label}</p>{hint && <p className="text-[11px] text-muted-foreground">{hint}</p>}</div><div>{children}</div></div>
 );
 
-function KeyField({ pid, provider, last4, t, err, reload }) {
+function KeyField({ pid, provider, last4, t, err, reload, before }) {
   const [v, setV] = useState("");
-  const save = (key) => http.put(`/productions/${pid}/ai/keys`, { provider, key }).then(() => { setV(""); reload(); toast.success(t("Saved")); }).catch(err);
+  const save = (key) => before().then(() => http.put(`/productions/${pid}/ai/keys`, { provider, key })).then(() => { setV(""); reload(); toast.success(t("Saved")); }).catch(err);
   return (
     <div className="flex items-center gap-2">
       <Input type="password" autoComplete="off" value={v} onChange={(e) => setV(e.target.value)} placeholder={last4 ? `•••• ${last4}` : t("Paste API key")} className="h-8 w-72 font-mono text-xs" data-testid="ai-key-input" />
@@ -47,14 +47,14 @@ export function AiSettings({ pid, cats, providers, t, err, onChange }) {
       <Row label={t("Provider")}>
         <Select value={s.provider} onValueChange={(v) => setS({ ...s, provider: v, model: "" })}>
           <SelectTrigger className="h-8 w-64" data-testid="ai-provider-select"><SelectValue /></SelectTrigger>
-          <SelectContent>{providers.filter((x) => !x.planned).map((x) => <SelectItem key={x.key} value={x.key}>{x.label}</SelectItem>)}</SelectContent>
+          <SelectContent>{providers.filter((x) => !x.planned).map((x) => <SelectItem key={x.key} value={x.key}>{t(x.label)}</SelectItem>)}</SelectContent>
         </Select>
       </Row>
       {p.cloud && <>
         <Row label={t("Consent for external transfer")} hint={t("Required before any text is sent to a cloud provider.")}>
           <label className="flex items-center gap-2 text-sm"><Switch checked={s.consent} onCheckedChange={(v) => save({ consent: v })} data-testid="ai-consent-switch" />{s.consent ? t("Allowed") : t("Not allowed")}</label>
         </Row>
-        <Row label={t("API key")} hint={t("Stored only on this host, never shown, exported or packaged.")}><KeyField pid={pid} provider={s.provider} last4={s.keys[s.provider]} t={t} err={err} reload={load} /></Row>
+        <Row label={t("API key")} hint={t("Stored only on this host, never shown, exported or packaged.")}><KeyField pid={pid} provider={s.provider} last4={s.keys[s.provider]} t={t} err={err} reload={load} before={() => { const { keys, ...body } = s; return http.put(`/productions/${pid}/ai/settings`, body); }} /></Row>
       </>}
       {s.provider === "ollama" && <Row label={t("Ollama address")} hint={t("Loopback or LAN IP only.")}><Input value={s.base_url} onChange={(e) => setS({ ...s, base_url: e.target.value })} className="h-8 w-72 font-mono text-xs" data-testid="ai-base-url-input" /></Row>}
       <Row label={t("Model")}><Input value={s.model} placeholder={p.model} onChange={(e) => setS({ ...s, model: e.target.value })} className="h-8 w-72 font-mono text-xs" data-testid="ai-model-input" /></Row>

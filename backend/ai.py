@@ -310,10 +310,14 @@ async def ai_run(pid: str, body: RunIn):
     uid = (current() or {}).get("user_id", "local-owner")
     rid = new_id()
     sugs = []
+    done = {d.get("sig") for d in await db.ai_suggestions.find({"production_id": pid, "kind": body.kind, "status": "accepted"}, {"_id": 0, "sig": 1}).to_list(100000)}
     for x in parse_suggestions(txt):
         payload, problem = validate(body.kind, x, ctx, body.lang)
-        sugs.append({"id": new_id(), "production_id": pid, "run_id": rid, "kind": body.kind, "status": "pending" if payload else "invalid",
-                     "payload": payload, "problem": problem, "raw": json.dumps(x, ensure_ascii=False)[:600], "at": now()})
+        sig = hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest() if payload else None
+        dup = sig in done  # a cached/repeated run never offers an already-accepted change again
+        sugs.append({"id": new_id(), "production_id": pid, "run_id": rid, "kind": body.kind, "sig": sig,
+                     "status": "invalid" if not payload else "duplicate" if dup else "pending", "payload": payload,
+                     "problem": "already accepted earlier" if dup else problem, "raw": json.dumps(x, ensure_ascii=False)[:600], "at": now()})
     c = 0.0 if hit else cost(st, st["provider"], tin, tout)
     run = {"id": rid, "production_id": pid, "kind": body.kind, "provider": st["provider"], "model": model, "cached": bool(hit),
            "script_id": (ctx["script"] or {}).get("id"), "version": ver, "scope": "selection" if body.block_ids or body.mark_ids else "batch",

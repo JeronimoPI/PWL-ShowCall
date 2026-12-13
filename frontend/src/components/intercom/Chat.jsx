@@ -99,7 +99,7 @@ export function Chat({ client, pid, cats, marks, people, t, err, tick, compact }
               <Button className="h-9" disabled={!text.trim()} onClick={send} data-testid="message-send-btn"><Send className="h-4 w-4" /></Button>
             </div>
           ) : <p className="border-t p-3 text-xs text-muted-foreground" data-testid="message-readonly">{t("Read-only channel.")}</p>}
-          <Ptt client={client} channel={ch} t={t} />
+          {compact ? <details className="border-t" data-testid="ptt-collapsed"><summary className="cursor-pointer px-3 py-2 text-xs text-muted-foreground">{t("Push-to-talk")}</summary><Ptt client={client} channel={ch} t={t} /></details> : <Ptt client={client} channel={ch} t={t} />}
         </> : <p className="p-6 text-sm text-muted-foreground" data-testid="chat-empty">{t("No channels yet.")}</p>}
       </section>
     </div>

@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { toast } from "sonner";
 import { http } from "@/lib/api";
 
 const KINDS = ["detect_marks", "categorize", "summarize", "suggest_tasks", "conflicts", "translate"];
@@ -24,7 +25,7 @@ function describe(s, t) {
 function Suggestion({ s, t, err, reload }) {
   const [title, setTitle] = useState(s.payload?.title || "");
   const decide = (ok) => (ok ? http.post(`/ai/suggestions/${s.id}/accept`, { edits: title && title !== s.payload?.title ? { title } : {} }) : http.post(`/ai/suggestions/${s.id}/reject`))
-    .then(reload).catch(err);
+    .then(() => { if (ok) toast.success(t("Accepted")); reload(); }).catch(err);
   return (
     <li className={`space-y-1.5 border-b py-2 text-sm ${s.status !== "pending" ? "opacity-60" : ""}`} data-testid={`ai-sug-${s.id}`}>
       <div className="flex items-start gap-2">
@@ -44,7 +45,7 @@ function Suggestion({ s, t, err, reload }) {
 }
 
 // Analyse a selection or the whole script; every result is a suggestion that changes nothing until a person accepts it (F14).
-export function AiAssist({ pid, scripts, enabled, t, err }) {
+export function AiAssist({ pid, scripts, enabled, paused, t, err }) {
   const [f, setF] = useState({ kind: "detect_marks", script_id: scripts[0]?.id || "", lang: "en", question: "" });
   const [blocks, setBlocks] = useState([]);
   const [sel, setSel] = useState([]);
@@ -77,7 +78,7 @@ export function AiAssist({ pid, scripts, enabled, t, err }) {
           ))}
         </ul>
         <Button className="w-full" disabled={!enabled || busy} onClick={run} data-testid="ai-run-btn">{busy ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Sparkles className="mr-1.5 h-4 w-4" />}{t("Ask for suggestions")}</Button>
-        {!enabled && <p className="text-xs text-[hsl(var(--gold))]" data-testid="ai-off-hint">{t("AI is off for this production. Turn it on in Settings.")}</p>}
+        {!enabled && <p className="text-xs text-[hsl(var(--gold))]" data-testid="ai-off-hint">{paused ? t("AI is paused while a show session runs") : t("AI is off for this production. Turn it on in Settings.")}</p>}
       </section>
       <section className="min-h-0 overflow-y-auto p-4">
         <div className="mb-3 flex flex-wrap gap-1.5" data-testid="ai-run-list">

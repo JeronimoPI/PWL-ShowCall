@@ -16,7 +16,7 @@ export default function Intercom() {
   const [tick, setTick] = useState(0);
   useEffect(() => {
     Promise.all([`/productions/${pid}`, `/productions/${pid}/categories`, `/productions/${pid}/marks`, `/productions/${pid}/members`].map((u) => http.get(u).then((r) => r.data).catch(() => [])))
-      .then(([prod, cats, marks, members]) => setD({ prod, cats, marks, people: { "local-owner": t("Owner"), ...Object.fromEntries((members || []).map((m) => [m.user_id, m.name])) } }));
+      .then(([prod, cats, marks, members]) => setD({ prod, cats, marks, people: { "local-owner": t("Owner"), ...Object.fromEntries((members || []).map((m) => [m.user_id, m.user?.name || m.name])) } }));
   }, [pid, t]);
   useLiveEvents(pid, (ents) => { if (ents.has("message") || ents.has("channel") || ents.has("read")) setTick((x) => x + 1); });
   return (

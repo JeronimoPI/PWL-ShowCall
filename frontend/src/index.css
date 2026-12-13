@@ -98,4 +98,28 @@ body {
 /* Gate 5 house-style presets (F23). Accent from production branding overrides --primary inline. */
 html[data-preset="contrast"].dark { --background: 0 0% 0%; --card: 0 0% 6%; --foreground: 0 0% 100%; --muted-foreground: 0 0% 80%; --border: 0 0% 45%; --primary: 52 100% 55%; }
 html[data-preset="stage"].dark { --background: 0 12% 5%; --card: 0 14% 8%; --primary: 4 90% 60%; --border: 0 10% 18%; }
-html[data-preset="paper"]:not(.dark) { --background: 40 33% 96%; --card: 40 40% 99%; --primary: 24 80% 38%; --border: 35 20% 82%; }
+html[data-preset="paper"], html[data-preset="paper"].dark {
+        --background: 210 17% 98%;
+        --foreground: 222 47% 11%;
+        --card: 0 0% 100%;
+        --card-foreground: 222 47% 11%;
+        --popover: 0 0% 100%;
+        --popover-foreground: 222 47% 11%;
+        --primary: 186 100% 28%;
+        --primary-foreground: 0 0% 100%;
+        --secondary: 210 16% 93%;
+        --secondary-foreground: 222 47% 11%;
+        --muted: 210 16% 93%;
+        --muted-foreground: 215 16% 40%;
+        --accent: 210 16% 90%;
+        --accent-foreground: 222 47% 11%;
+        --destructive: 0 72% 45%;
+        --destructive-foreground: 0 0% 100%;
+        --border: 216 16% 84%;
+        --input: 216 16% 84%;
+        --ring: 186 100% 28%;
+        --gold: 32 95% 44%;
+        --paper: 0 0% 100%;
+        --paper-ink: 222 47% 11%;
+        --radius: 0.25rem;
+    --background: 40 33% 96%; --card: 40 40% 99%; --primary: 24 80% 38%; --border: 35 20% 82%; color-scheme: light; }

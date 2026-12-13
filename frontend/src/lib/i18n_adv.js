@@ -2,8 +2,8 @@
 const pre = (p, o) => Object.fromEntries(Object.entries(o).map(([k, x]) => [`${p}.${k}`, x]));
 const KIND = { detect_marks: "Detect Marks", categorize: "Categorise Marks", summarize: "Summarise", suggest_tasks: "Suggest tasks", conflicts: "Signal conflicts", translate: "Translate Mark titles" };
 const NL_KIND = { detect_marks: "Marks herkennen", categorize: "Marks categoriseren", summarize: "Samenvatten", suggest_tasks: "Taken voorstellen", conflicts: "Conflicten signaleren", translate: "Marktitels vertalen" };
-const SUG = { pending: "to review", accepted: "accepted", rejected: "rejected", invalid: "invalid" };
-const NL_SUG = { pending: "te beoordelen", accepted: "aanvaard", rejected: "afgewezen", invalid: "ongeldig" };
+const SUG = { pending: "to review", accepted: "accepted", rejected: "rejected", invalid: "invalid", duplicate: "already accepted" };
+const NL_SUG = { pending: "te beoordelen", accepted: "aanvaard", rejected: "afgewezen", invalid: "ongeldig", duplicate: "al aanvaard" };
 const PRIO = { normal: "normal", high: "high", urgent: "urgent" };
 const NL_PRIO = { normal: "normaal", high: "hoog", urgent: "dringend" };
 const CH = { group: "Group", discipline: "Discipline", private: "Private", announce: "Announcements" };
@@ -25,7 +25,7 @@ export const NL_ADV = {
   "ai.privacy": "AI is opt-in per productie. Alleen de geselecteerde scripttekst, categorieprefixen en je instructies worden verstuurd; nooit personen, sleutels, toestellen of showdata. Cloudproviders vragen expliciete toestemming en je eigen sleutel. Suggesties veranderen niets tot iemand ze aanvaardt, en AI kan nooit GO of outputs starten.",
   "ptt.disclaimer": "LAN-audio tussen toestellen, er wordt niets opgenomen. Geen vervanging van professionele intercom.",
   "terms.explain": "Vervang woorden in de interface voor deze productie, per taal (bv. Mark → Cue). Statuscodes en interne statussen veranderen nooit.",
-  "Intercom": "Intercom", "AI": "AI", "Language & branding": "Taal & huisstijl", "Saved": "Opgeslagen", "Paste API key": "API-sleutel plakken", "Save key": "Sleutel opslaan", "Remove key": "Sleutel verwijderen",
+  "Ollama (local model)": "Ollama (lokaal model)", "paused (show)": "gepauzeerd (voorstelling)", "Accepted": "Aanvaard", "already accepted earlier": "eerder al aanvaard", "Intercom": "Intercom", "AI": "AI", "Language & branding": "Taal & huisstijl", "Saved": "Opgeslagen", "Paste API key": "API-sleutel plakken", "Save key": "Sleutel opslaan", "Remove key": "Sleutel verwijderen",
   "AI for this production": "AI voor deze productie", "Off = no provider traffic at all.": "Uit = geen enkel providerverkeer.", "On": "Aan", "Off": "Uit", "Provider": "Provider",
   "Consent for external transfer": "Toestemming externe overdracht", "Required before any text is sent to a cloud provider.": "Vereist voordat tekst naar een cloudprovider gaat.", "Allowed": "Toegestaan", "Not allowed": "Niet toegestaan",
   "API key": "API-sleutel", "Stored only on this host, never shown, exported or packaged.": "Enkel op deze host bewaard, nooit getoond, geëxporteerd of verpakt.", "Ollama address": "Ollama-adres", "Loopback or LAN IP only.": "Enkel loopback- of LAN-IP.",
