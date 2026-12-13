@@ -95,3 +95,12 @@ PWL designers/programmers (LX, video, audio, SFX, motion, deco), stage managers/
 - Tests path-independent (tests/_paths.py); scripts/ci_host_tests.py runs all 114 host tests offline on SQLite; Windows-safe desktop test script; plugin_runner rlimits guarded on Windows.
 - Verified: clean venv install, pip check, 3-platform wheel downloads, Linux build+packaged smoke, testing agent iteration_10/11 pass. Real GitHub runners NOT executed yet.
 - Phase 6 (Reliability) still in progress — reliability backend/tests exist and pass; docs/report pending.
+
+## Dec 2026 — Gate 6 completion: sign-off sheet, docs, manual
+- Pre-show sign-off sheet: GET /api/productions/{pid}/diagnostics/signoff.pdf?lang=nl|en (backend/signoff.py) — 1-page A4, diagnostics + manual checks + signatures, SHA-256 ref (X-SSM-Diagnostics-Ref), audited. Hand-signed (user choice).
+- Reliability page /p/:pid/reliability (shield icon): diagnostics + PDF, backups, standby/manual takeover, signed updates, plugins.
+- Manual NL+EN: in-app /help (? icon in workspace + library), source frontend/src/lib/manual.json, PDFs via scripts/build_manual.py → docs/manual + frontend/public/manual.
+- Docs: ADR-0017 (reliability), ADR-0018 (signed updates/plugins), ADR-0019 (standalone deps); traceability T16/T22, test-plan gate 6, README gate 6.
+- CI signs release manifest when RELEASE_SIGNING_KEY secret is set.
+- Tests: preview 124 passed/1 skipped; clean-venv SQLite 121 passed; binary 99 passed; smoke ok; testing agent iteration_12/13 pass.
+- Backlog: run GitHub Actions on real runners; PWL production signing key; Apple/Windows certs; external backup targets; physical two-host takeover drill; native FR/DE review.

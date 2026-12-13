@@ -28,7 +28,7 @@ export default function HelpPage() {
           <li key={c.id}><a href={`#${c.id}`} onClick={(e) => { e.preventDefault(); document.getElementById(c.id)?.scrollIntoView({ behavior: "smooth" }); }} className="flex gap-2 text-muted-foreground hover:text-foreground" data-testid={`help-toc-${c.id}`}><span className="w-5 font-mono text-xs text-primary">{i + 1}</span>{c.title}</a></li>))}</ol></nav>
         <main className="max-w-3xl space-y-14">
           <select aria-label="toc" onChange={(e) => document.getElementById(e.target.value)?.scrollIntoView({ behavior: "smooth" })} defaultValue="" data-testid="help-toc-select"
-            className="h-9 w-full rounded border bg-background px-2 text-sm lg:hidden">
+            className="sticky top-14 z-[5] h-9 w-full rounded border bg-background px-2 text-sm lg:hidden">
             <option value="" disabled>{m.title}</option>{m.chapters.map((c, i) => <option key={c.id} value={c.id}>{i + 1}. {c.title}</option>)}</select>
           <div><p className="text-muted-foreground" data-testid="help-subtitle">{m.subtitle}</p><p className="mt-4 leading-relaxed">{m.intro}</p></div>
           {m.chapters.map((c, i) => <Chapter key={c.id} c={c} n={i + 1} />)}
@@ -40,12 +40,12 @@ export default function HelpPage() {
 
 function Chapter({ c, n }) {
   return (
-    <section id={c.id} className="scroll-mt-20 space-y-4" data-testid={`help-chapter-${c.id}`}>
+    <section id={c.id} className="scroll-mt-28 space-y-4 lg:scroll-mt-20" data-testid={`help-chapter-${c.id}`}>
       <h2 className="flex items-baseline gap-3 text-base font-semibold md:text-lg"><span className="font-mono text-sm text-primary">{String(n).padStart(2, "0")}</span>{c.title}</h2>
       <ol className="space-y-2.5">{c.steps.map((s, i) => (
         <li key={i} className="flex gap-3 text-sm leading-relaxed"><span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border font-mono text-[10px]">{i + 1}</span><span>{s}</span></li>))}</ol>
       {c.tip && <p className="flex gap-2 rounded border-l-2 border-primary bg-primary/5 px-3 py-2 text-sm"><Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-primary" />{c.tip}</p>}
-      {c.image && <img src={`${BASE}/manual/img/${c.image}`} alt="" loading="lazy" onError={(e) => { e.currentTarget.style.display = "none"; }} className="w-full rounded border" data-testid={`help-img-${c.id}`} />}
+      {c.image && <img src={`${BASE}/manual/img/${c.image}`} alt="" onError={(e) => { e.currentTarget.style.display = "none"; }} className="w-full rounded border" data-testid={`help-img-${c.id}`} />}
     </section>
   );
 }

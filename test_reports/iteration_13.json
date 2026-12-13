@@ -1,0 +1,27 @@
+{
+  "summary": "Frontend-only retest of the iteration_12 design fixes. All 5 requested items pass. (1) Top bar at 1280x800: header scrollWidth equals clientWidth (1280/1280) in FR, NL, EN and DE. live-status is sr-only (1px, position absolute) below 1440px and stays in the DOM. offline-status dot stays visible at right 1268. At 1600px live-status is visible ('En direct' 58px, 'Live' 26px) with no overflow. (2) Reliability diagnostics detail column is translated: NL 'lezen 0.9 ms', '6.1 GB vrij', 'geverifieerd', 'primair, epoch 1', '4 onbekende leveringen te controleren', '0/0 actief', 'geen voorstelling bezig', 'niet geblokkeerd', 'versie 0.6.0'. FR and DE are fully translated. EN is unchanged. Numbers, dates and the clock ISO stamp are intact. (3) Help page at 390x844 and 768x1024 shows help-toc-select (17 options) and hides the side TOC; at 1024 and 1920 the side TOC shows and the select is hidden; no horizontal scroll. The manual defaults to NL for an NL UI and to EN for FR/DE/EN, and the PDF link follows (manual-nl.pdf / manual-en.pdf). (4) The sign-off language toggle defaults to NL in NL and to EN in FR/DE/EN. The PDF downloads in NL and FR (preshow-signoff-De-Lichtjesparade-2026-12-13.pdf, 1 page, EN/NL content checked). (5) Regression: Live page via live-btn has 4 tabs. On the Outputs tab a temporary TEST_ mock device row shows 'actief' in NL and 'enabled' in EN; the device was deleted afterwards. One minor new issue: on mobile, choosing a deep chapter from the select lands about 1450px short of it.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "HelpPage mobile chapter select", "issue": "Choosing a late chapter (e.g. 'standby', ch.14) on a fresh load at 390px stops with the chapter heading about 1450px below the viewport top, and the user sees ch.13 instead. RCA: the chapter images use loading='lazy' with no width/height or aspect-ratio. They load during the smooth scroll and push content down after scrollIntoView has computed its target. Confirmed: with eager images the same jump lands exactly (top=80). Early chapters (e.g. 'install', 'live') land correctly. The side TOC on desktop has the same latent risk.", "selector": "[data-testid=help-toc-select], [data-testid^=help-img-]", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Help page mobile", "issues": ["help-toc-select is not sticky. After jumping to a chapter, the user has to scroll back to the top to pick another one (info)."]}
+    ]
+  },
+  "test_report_links": [],
+  "action_items": [
+    "HelpPage: give the manual images fixed dimensions or an aspect-ratio (e.g. width/height attrs or aspect-video), or drop loading='lazy', so chapter jumps land on target. Optionally re-run scrollIntoView after images load.",
+    "Optional: make the mobile chapter select sticky under the header."
+  ],
+  "critical_code_review_comments": [
+    "Diagnostics.jsx detail(): String.replace only replaces the first match per fragment, and the order of the FRAG list matters ('no show running' must stay before 'show running'; 'read' could match inside other words, e.g. 'already'). This works for the current host strings but is fragile. A detail key plus params from the backend would be more robust."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "n/a (skipped)", "frontend": "100% of requested items (1 minor new issue on mobile help navigation)"},
+  "seed_data_creation": "Created and then deleted one output device TEST_iter13_mock (id dce811cd-15f3-4ef6-af9c-4f219aefc822) on 'De Lichtjesparade'. No other data changed. Did not click cluster standby/takeover.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "UI language is set via localStorage key 'pwl.ssm.settings' {lang}. Sample production id c157581b-f1d4-46de-b8e6-e40999a80719. The Outputs tab has no devices by default; add a TEST_ mock device to check the 'actief' label and delete it afterwards. To reproduce the help jump, use a fresh load at 390px, select 'standby' and read the getBoundingClientRect().top of #standby."
+}
