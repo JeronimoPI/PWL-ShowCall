@@ -15,7 +15,7 @@ const MODULES = [["scripts", []], ["annotations", []], ["data_import", []], ["ad
 const join = (a) => (a || []).join(", ");
 const split = (s) => s.split(",").map((x) => x.trim()).filter(Boolean);
 
-function Backups({ ws, t }) {
+export function Backups({ ws, t }) {
   const [rows, setRows] = useState([]);
   const load = () => http.get(`/productions/${ws.pid}/backups`).then((r) => setRows(r.data)).catch((e) => notifyError(e, t));
   useEffect(() => { load(); }, []); // eslint-disable-line react-hooks/exhaustive-deps

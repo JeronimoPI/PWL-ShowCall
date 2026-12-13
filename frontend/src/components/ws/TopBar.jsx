@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Undo2, Redo2, ZoomIn, ZoomOut, Maximize, ExternalLink, Upload, Download, Tags, SlidersHorizontal, Settings2, PanelLeft, PanelRight, PanelBottom, ChevronLeft, AArrowUp, AArrowDown, ArrowLeftRight, Users, GitBranch, Lock, CalendarClock, Radio, MessagesSquare, Sparkles, Palette, Eye } from "lucide-react";
+import { Undo2, Redo2, ZoomIn, ZoomOut, Maximize, ExternalLink, Upload, Download, Tags, SlidersHorizontal, Settings2, PanelLeft, PanelRight, PanelBottom, ChevronLeft, AArrowUp, AArrowDown, ArrowLeftRight, Users, GitBranch, Lock, CalendarClock, Radio, MessagesSquare, Sparkles, Palette, Eye, ShieldCheck, HelpCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -88,6 +88,8 @@ export function TopBar() {
       <Button asChild variant="ghost" size="sm" className="h-8 w-8 p-0" data-testid="intercom-btn"><Link to={`/p/${ws.pid}/intercom`} title={t("Intercom")} aria-label={t("Intercom")}><MessagesSquare className="h-4 w-4" /></Link></Button>
       <Button asChild variant="ghost" size="sm" className="h-8 w-8 p-0" data-testid="ai-btn"><Link to={`/p/${ws.pid}/ai`} title={t("AI")} aria-label={t("AI")}><Sparkles className="h-4 w-4" /></Link></Button>
       <Button asChild variant="ghost" size="sm" className="h-8 w-8 p-0" data-testid="brand-btn"><Link to={`/p/${ws.pid}/brand`} title={t("Language & branding")} aria-label={t("Language & branding")}><Palette className="h-4 w-4" /></Link></Button>
+      <Button asChild variant="ghost" size="sm" className="h-8 w-8 p-0" data-testid="reliability-btn"><Link to={`/p/${ws.pid}/reliability`} title={t("Reliability")} aria-label={t("Reliability")}><ShieldCheck className="h-4 w-4" /></Link></Button>
+      <Button asChild variant="ghost" size="sm" className="h-8 w-8 p-0" data-testid="help-btn"><Link to="/help" title={t("Help")} aria-label={t("Help")}><HelpCircle className="h-4 w-4" /></Link></Button>
       <Button asChild variant="ghost" size="sm" className="h-8 w-8 p-0" data-testid="live-btn"><Link to={`/p/${ws.pid}/live`} title={t("Live")} aria-label={t("Live")}><Radio className="h-4 w-4" /></Link></Button>
       <Button variant="ghost" size="sm" className="h-8 text-xs" data-testid="collab-btn" title={t("Team")} onClick={() => setDlg("collab")}><Users className="h-4 w-4 min-[2200px]:mr-1.5" /><span className="hidden min-[2200px]:inline">{t("Team")}</span></Button>
       <IconBtn tip={t("Production settings")} testid="production-dialog-btn" onClick={() => setDlg("production")}><SlidersHorizontal className="h-4 w-4" /></IconBtn>

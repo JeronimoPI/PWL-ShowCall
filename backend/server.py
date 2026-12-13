@@ -33,6 +33,7 @@ import ai
 import intercom
 import branding
 import reliability
+import signoff
 from core import PLAN_COLLS, LIVE_COLLS, ADV_COLLS, ensure_editable
 
 INDEXES = {
@@ -1198,6 +1199,7 @@ app.include_router(ai.router)
 app.include_router(intercom.router)
 app.include_router(branding.router)
 app.include_router(reliability.router)
+app.include_router(signoff.router)
 app.include_router(reliability.peer)
 
 

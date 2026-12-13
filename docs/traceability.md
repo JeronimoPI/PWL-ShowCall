@@ -1,4 +1,4 @@
-# Traceability matrix — gates 1 "Core", 2 "Collaboration", 3 "Production", 4 "Live", 5 "Advanced" (F01–F23, acceptance T01–T23)
+# Traceability matrix — gates 1 "Core", 2 "Collaboration", 3 "Production", 4 "Live", 5 "Advanced", 6 "Reliability" (F01–F23, acceptance T01–T23)
 
 Legend: **implemented** · **partial** · **blocked** · **planned**. Tests: `backend/tests/*` (pytest), `desktop/test/*` (node:test), `desktop main.js --smoke` (real Electron), testing-agent reports `/app/test_reports/iteration_*.json`.
 
@@ -17,6 +17,14 @@ Legend: **implemented** · **partial** · **blocked** · **planned**. Tests: `ba
 | T22 (basis) | Install on both OS, migration/backup | **partial** | Linux packaged app smoke passed; Windows/macOS via CI workflow (not run here); schema_migrations + backups |
 | T23 (basis) | NL/EN/FR/DE, stable codes | **partial** | NL/EN complete, FR/DE keys prepared (fallback EN), ERR_0x10xx stable |
 | Offline cross-platform smoke | — | **implemented on Linux**, CI for win/mac | `docs/evidence/smoke.json`, `smoke-packaged-linux.json`, screenshots |
+
+## Gate-6 acceptance cases (2026-12-13)
+| Test | Requirement | Status | Evidence |
+|------|-------------|--------|----------|
+| T16 | Primary failure during a show: replication of committed state with checksum, manual takeover, the old primary is fenced, never two output authorities, no unsafe automatic leader in a two-node split; crash/power loss and corrupt backup handled | **implemented** (real two-host processes on SQLite; physical second machine not tested) | `test_reliability.py::test_t16_replication_checksum_and_manual_takeover_with_fencing`, `test_t16_partition_witness_loss_blocks_until_person_confirms` (zero authorities while uncertain; returning old primary fenced), `test_t16_crash_power_loss_and_corrupt_backup` (SIGKILL/kill, WAL recovery, corrupted backup refused ERR_0x100E); pre-show diagnostics + sign-off sheet `test_signoff.py` (6 tests); UI iteration_12 |
+| T22 | Install/update on both OS; signed update only, never during a show, backup first, rollback; failed migration keeps a compatible snapshot; plugins isolated | **implemented** for the update/plugin path; **partial** for OS installers (unsigned for the OS — Apple/Windows certificates later, user decision; win/mac jobs need the GitHub run) | `test_t22_signed_update_never_during_show_with_backup_and_rollback` (bad signature ERR_0x1063, during show ERR_0x1065, one backup per production, rollback), `test_t22_failed_migration_keeps_compatible_snapshot` (v5 intact after an injected v6 failure), `test_t22_plugins_signed_and_isolated` (unsigned/tampered blocked, no network, timeout, crash contained); `test_standalone_build.py`; CI `desktop-build.yml` (signs the manifest when `RELEASE_SIGNING_KEY` is set) |
+| Operational load | Concurrent live actions + chat, no duplicate dispatch | **implemented** | `test_load_concurrent_live_actions_and_chat` |
+| Manual for new users | NL + EN, in the app (offline) and as PDF | **implemented** | `/help`, `frontend/src/lib/manual.json` → `scripts/build_manual.py` → `docs/manual/manual-{nl,en}.pdf`; `test_signoff.py::test_manual_sources_and_pdfs_are_consistent` |
 
 ## Gate-5 acceptance cases (2026-12-13)
 | Test | Requirement | Status | Evidence |
@@ -57,7 +65,7 @@ Legend: **implemented** · **partial** · **blocked** · **planned**. Tests: `ba
 | F09 | Resizable panels, toggle, dock swap, script windows with own filters, fullscreen, zoom, font, themes, shortcuts, presets import/export | implemented; free docking of individual panels into separate OS windows → partial |
 | F10 | All formats, filters, layout options, preview, batch, presets, no secrets; per-layer annotation SVG/JSON | implemented; show/revision reports → planned (gate 4/2) |
 | F11 | Library, duplicate, archive, templates (production/category), venues/periods/variants, restore points, packages | implemented; central user/device libraries → planned (gate 2) |
-| F16 (basis) | Autosave, restore points, local backups with integrity check & restore | implemented (basic); external/cloud backup → planned |
+| F16 | Autosave, restore points, local backups with integrity check & restore, crash recovery (SQLite WAL), primary/standby replication with SHA-256, manual takeover with fencing epochs, witness check before arming, pre-show diagnostics + printable stage-manager sign-off sheet (NL/EN) | implemented (gate 6, ADR-0017); external/cloud backup targets and automatic takeover with a third witness → planned |
 | F17 | CSV/TSV/XLSX/JSON/XML/clipboard/project, mapping, presets, detection, conflicts, selective update, preview, transactional undo, history | implemented; adapters grandMA/QLab/Resolume **NOT VALIDATED**; PDF/DOCX/API import, periodic sync → planned |
 | F19 | Tools, styles, groups, layers, lock/hide, Mark link, symbols, stylus, undo/redo, export per layer | implemented; polygons & SVG/PNG custom symbols → planned |
 | F03 | Standalone + LAN host without internet, live changes (events + WS), offline outbox, conflict check, audit with actor/device/operation, reconnect, no GO replay | implemented (LAN); online host → planned (same contracts, gate 6) |
@@ -65,7 +73,7 @@ Legend: **implemented** · **partial** · **blocked** · **planned**. Tests: `ba
 | F05 | All source versions with author/date/description, one active + drafts, side-by-side diff, text matching + Mark transfer, review, orphan list, discipline report, release, rollback, show lock | implemented; annotation geometry transfer (flagged for review only) → planned |
 | F15 | Browser/PWA client (/m), LAN/online, QR pairing, script/cue modes, edit per rights, device profile + status + battery, visual/audio/vibrate tests, cache + reconnect, browser limits shown | implemented; checklist mode (gate 3) and Live operator mode (gate 4) implemented |
 | F21 | Accountless standalone, local accounts (Argon2id), QR pairing with single-use expiring codes, guest devices, revocation, LAN TLS with local CA, LAN-only binding, audit incl. denials, export right, encrypted packages, OS keychain IPC | partial: at-rest DB encryption + key recovery, 2FA, screen lock, watermarks, GDPR retention → planned |
-| F22 | Modules + deps, unsigned build pipeline, migrations, backups | partial (signing/notarisation needs PWL certificates) |
+| F22 | Modules + deps, build pipeline for win x64 / mac x64 / mac arm64 from public dependencies only (ADR-0019), transactional migrations, ed25519-signed release manifest, safe staged updates (never during a show, backup first, rollback), signed + process-isolated plugins | implemented (gate 6, ADR-0018); OS code signing/notarisation → after PWL provides Apple/Windows certificates; PWL production key replaces the dev test key |
 | F12 | Acts/scenes/numbers/parts tree, running order with reorder, category tracks, drag retime, relative/absolute time, start/end, timecode field, planned/measured/average, show comparison (runs), export | implemented; timecode chase/sync from external clocks → gate 4 |
 | F13 | Notes on text/Mark/scene/project, threads, mentions, private/shared, attachments (ids), assignment, deadlines, priority, custom statuses, approval, pre/post-show recurring checklists per session, dashboard/inbox, audit, archive, export | implemented; OS/push notifications → gate 5 (dashboard + inbox are the notification surface) |
 | F18 | Nested groups across categories, master/sub, parallel/sequential, delay, dependencies, variants, optional/disable, duplicate, templates (plan), graph, confirmations, cycle detection, communication-only overrides | implemented; bulk edit of group members across groups → planned |

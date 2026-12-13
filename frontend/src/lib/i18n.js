@@ -1,6 +1,7 @@
 import { EN_COLLAB, NL_COLLAB, EN_PLAN, NL_PLAN } from "@/lib/i18n_collab";
 import { EN_LIVE, NL_LIVE } from "@/lib/i18n_live";
 import { EN_ADV, NL_ADV } from "@/lib/i18n_adv";
+import { EN_REL, NL_REL } from "@/lib/i18n_rel";
 import FR from "./i18n_fr.json";
 import DE from "./i18n_de.json";
 
@@ -109,6 +110,6 @@ const NL = {
 };
 
 // FR/DE: prepared via the same keys, completed in gate 5. Missing keys fall back to English.
-export const DICTS = { en: { ...NS_EN, ...EN_COLLAB, ...EN_PLAN, ...EN_LIVE, ...EN_ADV }, nl: { ...NL, ...NL_COLLAB, ...NL_PLAN, ...NL_LIVE, ...NL_ADV }, fr: FR, de: DE };
+export const DICTS = { en: { ...NS_EN, ...EN_COLLAB, ...EN_PLAN, ...EN_LIVE, ...EN_ADV, ...EN_REL }, nl: { ...NL, ...NL_COLLAB, ...NL_PLAN, ...NL_LIVE, ...NL_ADV, ...NL_REL }, fr: FR, de: DE };
 // FR/DE: generated with ChatGPT (gpt-5.2, scripts/translate_ui.py) — draft until reviewed by a native speaker.
 export const LANGS = [["nl", "Nederlands", true], ["en", "English", true], ["fr", "Français", "draft"], ["de", "Deutsch", "draft"]];

@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback } from "react";
-import { useNavigate } from "react-router-dom";
-import { Plus, FolderOpen, Copy, Archive, ArchiveRestore, Trash2, PackageOpen, Download, Settings2, FileText, Layers, MapPin } from "lucide-react";
+import { useNavigate, Link } from "react-router-dom";
+import { Plus, FolderOpen, Copy, Archive, ArchiveRestore, Trash2, PackageOpen, Download, Settings2, FileText, Layers, MapPin, HelpCircle } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -152,6 +152,7 @@ export default function Library() {
         <Logo />
         <div className="flex items-center gap-3">
           <span data-testid="offline-status" className="flex items-center gap-1.5 rounded-full border border-emerald-500/40 px-2.5 py-1 font-mono text-[11px] text-emerald-500"><span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />{t("Standalone · offline")}</span>
+          <Button asChild variant="ghost" size="sm" data-testid="library-help-btn"><Link to="/help" title={t("Help")} aria-label={t("Help")}><HelpCircle className="h-4 w-4" /></Link></Button>
           <Button variant="ghost" size="sm" data-testid="library-settings-btn" onClick={() => setSettingsOpen(true)}><Settings2 className="h-4 w-4" /></Button>
         </div>
       </header>

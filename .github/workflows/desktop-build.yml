@@ -25,6 +25,8 @@ jobs:
             host: "ssm-host"
             arch: x64
     runs-on: ${{ matrix.os }}
+    env:
+      RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -53,7 +55,7 @@ jobs:
         run: python scripts/ci_host_tests.py
       - name: Build host binary
         working-directory: backend
-        run: pyinstaller --clean --noconfirm --onefile --name ssm-host --collect-submodules uvicorn --collect-submodules argon2 --hidden-import store_sqlite --hidden-import collab --hidden-import versions --hidden-import authz --hidden-import lan_tls --hidden-import production --hidden-import showlive --hidden-import adapters --hidden-import ai --hidden-import intercom --hidden-import branding --hidden-import reliability --hidden-import plugin_runner --add-data release_keys.json:. --collect-submodules httpx --distpath ../desktop/host server.py
+        run: pyinstaller --clean --noconfirm --onefile --name ssm-host --collect-submodules uvicorn --collect-submodules argon2 --hidden-import store_sqlite --hidden-import collab --hidden-import versions --hidden-import authz --hidden-import lan_tls --hidden-import production --hidden-import showlive --hidden-import adapters --hidden-import ai --hidden-import intercom --hidden-import branding --hidden-import reliability --hidden-import plugin_runner --hidden-import signoff --add-data release_keys.json:. --collect-submodules httpx --distpath ../desktop/host server.py
       - name: Build UI
         working-directory: frontend
         env:
@@ -93,6 +95,15 @@ jobs:
           [ ${#files[@]} -gt 0 ] || { echo "no installer produced"; exit 1; }
           if command -v sha256sum >/dev/null; then sha256sum "${files[@]}" > SHA256SUMS.txt; else shasum -a 256 "${files[@]}" > SHA256SUMS.txt; fi
           cat SHA256SUMS.txt
+      - name: Sign release manifest (PWL ed25519 update key)
+        if: ${{ env.RELEASE_SIGNING_KEY != '' }}
+        shell: bash
+        run: |
+          python scripts/release_sign.py manifest desktop/dist "${{ github.ref_name }}" stable
+          python scripts/release_sign.py sign - desktop/dist/manifest.json
+      - name: Unsigned manifest warning
+        if: ${{ env.RELEASE_SIGNING_KEY == '' }}
+        run: echo "::warning::RELEASE_SIGNING_KEY secret not set - installers built, update manifest NOT signed (hosts will refuse it as an update)"
       - uses: actions/upload-artifact@v4
         with:
           if-no-files-found: error

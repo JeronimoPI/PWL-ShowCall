@@ -11,8 +11,8 @@ WF = (R / ".github/workflows/desktop-build.yml").read_text()
 
 def test_host_requirements_have_no_emergent_packages():
     for f in ("requirements-host.txt", "requirements-dev.txt", "requirements.txt"):
-        lines = [l for l in (R / "backend" / f).read_text().splitlines() if l.strip() and not l.startswith("#")]
-        assert not any("emergent" in l.lower() for l in lines), f
+        lines = [ln for ln in (R / "backend" / f).read_text().splitlines() if ln.strip() and not ln.startswith("#")]
+        assert not any("emergent" in ln.lower() for ln in lines), f
 
 
 def test_no_runtime_emergentintegrations_import():

@@ -5,6 +5,7 @@ import asyncio
 import base64
 import hashlib
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -353,7 +354,8 @@ async def run_plugin(pid: str, name: str, body: PluginRunIn):
     if not p["signed"]:
         fail("ERR_0x1063", "plugin signature")
     cmd = [sys.executable, str(RUNNER)] if not getattr(sys, "frozen", False) else [sys.executable, "--plugin-runner"]
-    env = {"PATH": "/usr/bin:/bin", "SSM_PLUGIN": str(Path(p["path"]) / "plugin.py")}
+    env = {"PATH": "/usr/bin:/bin", "SSM_PLUGIN": str(Path(p["path"]) / "plugin.py"),
+           **{k: os.environ[k] for k in ("SYSTEMROOT", "TEMP") if k in os.environ}}  # Windows needs SYSTEMROOT to start Python
     t0 = time.monotonic()
 
     def run():

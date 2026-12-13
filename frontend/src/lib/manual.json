@@ -1,0 +1,182 @@
+{
+  "nl": {
+    "title": "Handleiding voor nieuwe gebruikers",
+    "subtitle": "PWL Show Script Manager — stap voor stap van eerste start tot voorstelling",
+    "intro": "Deze handleiding volgt de volgorde waarin je een productie opbouwt: installeren, een productie aanmaken, het script importeren, Marks plaatsen, het team uitnodigen, plannen, de voorstelling oproepen en de betrouwbaarheid bewaken. Alles werkt offline op deze computer; internet of een account is niet nodig.",
+    "chapters": [
+      {"id": "install", "title": "Installeren en eerste start", "steps": [
+        "Installeer de app: op Windows het .exe-installatiebestand, op macOS het .dmg-bestand dat bij je processor hoort (Apple silicon = arm64, Intel = x64).",
+        "Start PWL Show Script Manager. De app start zijn eigen lokale host; rechtsboven zie je het groene label 'Standalone · offline'.",
+        "Er is geen aanmelding nodig. Als eigenaar van deze computer heb je alle rechten.",
+        "Kies via het tandwiel (Instellingen) je taal, thema en tekstgrootte."],
+        "tip": "Je projectgegevens staan in de lokale datamap van de app. Originele scriptbestanden worden nooit gewijzigd."},
+      {"id": "production", "title": "Een productie aanmaken", "image": "01-library.png", "steps": [
+        "Klik in de bibliotheek op 'Nieuwe productie'.",
+        "Vul de naam (en eventueel een beschrijving) in en kies een sjabloon, bijvoorbeeld de PWL-startset met 9 categorieën. Klik op 'Aanmaken'.",
+        "Open de productie met 'Openen'. Via 'Productie-instellingen' leg je locaties, speelperiodes en tourvarianten vast.",
+        "Een bestaand project openen? Gebruik 'Pakket openen' voor .ssm- of .ssmx-bestanden van Windows of macOS."]},
+      {"id": "import", "title": "Het script importeren", "image": "02-workspace.png", "steps": [
+        "Klik in de bovenbalk op 'Importeren' en kies 'Script, plan of afbeelding importeren'.",
+        "Selecteer een PDF, DOCX, TXT of afbeelding. Gescande pagina's worden offline herkend (OCR).",
+        "Controleer het voorbeeld en klik op 'Import doorvoeren'. Vooraf wordt automatisch een herstelpunt gemaakt; de hele import is in één stap ongedaan te maken.",
+        "Wissel met 'Origineel' en 'Inline' tussen de originele pagina en de doorlopende tekst."]},
+      {"id": "marks", "title": "Marks plaatsen", "steps": [
+        "Kies links een categorie (bijvoorbeeld Licht, Geluid of Decor).",
+        "Selecteer tekst in het script of klik op een plek op de pagina: er verschijnt een Mark met een nummer.",
+        "Selecteer een Mark om titel, nummer, opmerkingen en velden aan te passen in de inspector rechts.",
+        "Verplaats een Mark door een nieuwe plek aan te klikken (Esc annuleert). Ongedaan maken en opnieuw doen staan in de bovenbalk.",
+        "Exporteer cuelijsten via 'Exporteren' als PDF, DOCX, XLSX of CSV."]},
+      {"id": "versions", "title": "Nieuwe scriptversies", "steps": [
+        "Open 'Versies' in de bovenbalk wanneer de regie een nieuwe versie van het script levert.",
+        "Upload de nieuwe versie met 'Uploaden & Marks matchen'. De app vergelijkt de tekst en zet Marks over.",
+        "Controleer Marks die niet zeker konden worden overgezet: ze staan in de beoordelingslijst (gele teller)."]},
+      {"id": "team", "title": "Het team uitnodigen", "image": "g2-desktop-pairing-qr-devices.jpg", "steps": [
+        "Open 'Team'. Voeg onder 'Personen' teamleden toe en geef ze een rol.",
+        "Bepaal onder 'Rollen & rechten' welke categorieën elke rol mag zien of bewerken. De host controleert elk recht bij elke actie.",
+        "Koppel een tablet of telefoon via 'Toestellen & koppelen' → 'Koppel-QR tonen'. Scan de code met het toestel op hetzelfde netwerk.",
+        "Wijzigingen verschijnen direct bij iedereen. Valt een toestel offline, dan wordt het werk bewaard en later veilig samengevoegd."]},
+      {"id": "plan", "title": "Plannen", "image": "g3-running-order.jpg", "steps": [
+        "Open 'Planning' via het kalenderpictogram.",
+        "Bouw de 'Running order' op met scènes en geschatte duur.",
+        "Maak onder 'Notities & taken' taken aan met een verantwoordelijke en een deadline (Nederlandse datumkiezer).",
+        "Gebruik 'Checklists' voor terugkerende controles en de 'Tijdlijn' voor het overzicht per discipline."]},
+      {"id": "live", "title": "De voorstelling oproepen (Live)", "image": "g4-live-caller.jpeg", "steps": [
+        "Open 'Live' en klik op 'Nieuwe sessie'. Kies script, variant en of het een repetitie of voorstelling is, en klik op 'Sessie starten'.",
+        "De oproeper ziet de cuelijst en volgt de positie in het script. Zet een cue in STANDBY en geef GO op het juiste moment.",
+        "Operators openen de 'Operator'-weergave (ook op tablet of telefoon) en zien hun eigen cues, standby en bevestigingen.",
+        "Outputs naar consoles zijn standaard uit. Schakel ze alleen in via 'Outputs activeren' na een succesvolle test; 'Alle outputs blokkeren' stopt alles direct.",
+        "Beëindig de sessie en open 'Rapport' voor het verloop, afwijkingen en opmerkingen."],
+        "tip": "Een herhaalde of verloren GO wordt nooit automatisch opnieuw verstuurd. Onbekende leveringen moet je zelf controleren."},
+      {"id": "intercom", "title": "Intercom en chat", "image": "g5-intercom.jpeg", "steps": [
+        "Open 'Intercom' via het berichtenpictogram.",
+        "Kies een kanaal (Groep, Discipline, Privé of Aankondigingen) en typ een bericht.",
+        "Push-to-talk werkt op het lokale netwerk: houd de spreekknop ingedrukt om te praten. Audio staat los van de show-afhandeling."]},
+      {"id": "ai", "title": "AI-assistent (optioneel)", "image": "g5-ai.jpeg", "steps": [
+        "AI staat standaard uit. De productie-eigenaar zet het aan onder 'AI' en kiest een eigen sleutel (OpenAI, Claude, Gemini) of een lokaal Ollama-model.",
+        "Laat de AI Marks herkennen, categoriseren, samenvatten of taken voorstellen.",
+        "Elk voorstel moet je beoordelen: aanvaarden of afwijzen. Niets wordt automatisch doorgevoerd. Het verbruik wordt bijgehouden."]},
+      {"id": "brand", "title": "Taal en huisstijl", "image": "g5-brand-de.jpeg", "steps": [
+        "Open 'Taal & huisstijl' via het palet-pictogram.",
+        "Kies een huisstijl, accentkleur en logo voor exports, en de standaardtaal van de productie.",
+        "Pas termen per taal aan (bijvoorbeeld 'Mark' of 'Oproeper') zodat ze aansluiten bij je eigen team."]},
+      {"id": "backup", "title": "Back-ups en herstellen", "image": "g6-reliability.jpeg", "steps": [
+        "De app maakt automatisch herstelpunten vóór riskante acties. Handmatig: 'Productie-instellingen' → 'Herstelpunt maken'.",
+        "Maak vóór elke voorstelling een back-up: 'Betrouwbaarheid' → 'Back-up maken' (of via Productie-instellingen). Elke back-up krijgt een SHA-256-controle.",
+        "Controleer een back-up met 'Controleren'. Herstellen maakt altijd een nieuwe productie; er wordt niets overschreven."]},
+      {"id": "preshow", "title": "Pre-show check en aftekenblad", "image": "g6-signoff.jpeg", "steps": [
+        "Open 'Betrouwbaarheid' via het schildpictogram in de bovenbalk.",
+        "Klik op 'Diagnose uitvoeren'. De host controleert opslag, schijfruimte, back-up, outputautoriteit, replicatie, onbekende leveringen, apparaten, showvergrendeling, update-status en klok.",
+        "Los elke FOUT op; beoordeel elke LET OP.",
+        "Klik op 'Aftekenblad (PDF)' en kies Nederlands of Engels. Print het blad.",
+        "Vink de automatische en handmatige controles af, zet je paraaf, noteer afwijkingen en teken als stage manager en technisch verantwoordelijke."],
+        "tip": "Onderaan het blad staat een SHA-256-referentie van de diagnose. Zo hoort een getekend blad aantoonbaar bij één specifieke controle."},
+      {"id": "standby", "title": "Standby-host en handmatige overname", "steps": [
+        "Zet op de reservecomputer de rol op 'Standby' en vul het adres van de primaire host en een gedeeld clustergeheim in. Doe hetzelfde (rol 'Primair') op de primaire host.",
+        "Klik op de standby regelmatig op 'Nu synchroniseren'. Alleen gecontroleerde snapshots (SHA-256) worden overgenomen.",
+        "Valt de primaire host uit, dan neemt de standby nooit vanzelf over. Een bevoegd persoon klikt op 'Leiding overnemen' en bevestigt.",
+        "De oude primaire host wordt afgeschermd (fencing). Is die niet bereikbaar, bevestig dan expliciet dat hij echt uit staat.",
+        "Na de overname staan outputs uit. Controleer de situatie en schakel ze bewust weer in."],
+        "tip": "Twee hosts die elkaar niet zien, worden nooit tegelijk leidend: bij twijfel blokkeert de app outputs."},
+      {"id": "updates", "title": "Updates veilig installeren", "steps": [
+        "Updates zijn ondertekend met de PWL-updatesleutel. Een update met een ongeldige handtekening wordt geweigerd.",
+        "Updates kunnen nooit tijdens een lopende voorstelling worden klaargezet.",
+        "Vóór het klaarzetten maakt de app van elke productie een back-up. De update wordt pas actief na een handmatige herstart.",
+        "Problemen na de update? Gebruik 'Terugdraaien' vóór de herstart."]},
+      {"id": "trouble", "title": "Problemen oplossen", "steps": [
+        "Oranje label 'Host niet bereikbaar': de app toont de laatst geladen gegevens. Wijzigingen worden bewaard en later verstuurd (nooit GO-commando's).",
+        "Foutmeldingen hebben een code (ERR_0x....). Noteer de code wanneer je hulp vraagt.",
+        "Iets fout gedaan? Gebruik Ongedaan maken, een herstelpunt of een back-up.",
+        "Twijfel je vóór een voorstelling, voer dan de diagnose opnieuw uit en teken pas af als er geen FOUT meer is."]}
+    ]
+  },
+  "en": {
+    "title": "Manual for new users",
+    "subtitle": "PWL Show Script Manager — step by step from first start to performance",
+    "intro": "This manual follows the order in which you build a production: install, create a production, import the script, place Marks, invite the team, plan, call the show and keep it reliable. Everything works offline on this computer; no Internet or account is needed.",
+    "chapters": [
+      {"id": "install", "title": "Install and first start", "steps": [
+        "Install the app: on Windows the .exe installer, on macOS the .dmg that matches your processor (Apple silicon = arm64, Intel = x64).",
+        "Start PWL Show Script Manager. The app starts its own local host; at the top right you see the green 'Standalone · offline' label.",
+        "No sign-in is needed. As the owner of this computer you have all rights.",
+        "Use the gear icon (Settings) to choose your language, theme and text size."],
+        "tip": "Your project data lives in the app's local data folder. Original script files are never changed."},
+      {"id": "production", "title": "Create a production", "image": "01-library.png", "steps": [
+        "In the library, click 'New production'.",
+        "Enter the name (and optionally a description) and choose a template, for example the PWL starter set with 9 categories. Click 'Create'.",
+        "Open the production with 'Open'. Use 'Production settings' to record venues, run periods and tour variants.",
+        "Opening an existing project? Use 'Open package' for .ssm or .ssmx files from Windows or macOS."]},
+      {"id": "import", "title": "Import the script", "image": "02-workspace.png", "steps": [
+        "In the top bar, click 'Import' and choose 'Import script, plan or image'.",
+        "Select a PDF, DOCX, TXT or image. Scanned pages are recognised offline (OCR).",
+        "Check the preview and click 'Commit import'. A restore point is created first; the whole import can be undone in one step.",
+        "Switch between 'Original' and 'Inline' to see the original page or the running text."]},
+      {"id": "marks", "title": "Place Marks", "steps": [
+        "Pick a category on the left (for example Lighting, Sound or Set).",
+        "Select text in the script or click a spot on the page: a numbered Mark appears.",
+        "Select a Mark to edit title, number, notes and fields in the inspector on the right.",
+        "Move a Mark by clicking a new spot (Esc cancels). Undo and redo are in the top bar.",
+        "Export cue lists via 'Export' as PDF, DOCX, XLSX or CSV."]},
+      {"id": "versions", "title": "New script versions", "steps": [
+        "Open 'Versions' in the top bar when the director delivers a new script version.",
+        "Upload it with 'Upload & match Marks'. The app compares the text and carries the Marks over.",
+        "Review Marks that could not be matched with certainty: they are in the review list (yellow counter)."]},
+      {"id": "team", "title": "Invite the team", "image": "g2-desktop-pairing-qr-devices.jpg", "steps": [
+        "Open 'Team'. Under 'People', add team members and give them a role.",
+        "Under 'Roles & rights', decide which categories each role may see or edit. The host checks every right on every action.",
+        "Pair a tablet or phone via 'Devices & pairing' → 'Show pairing QR'. Scan the code with the device on the same network.",
+        "Changes appear for everyone immediately. If a device goes offline its work is kept and merged safely later."]},
+      {"id": "plan", "title": "Plan", "image": "g3-running-order.jpg", "steps": [
+        "Open 'Planning' via the calendar icon.",
+        "Build the 'Running order' with scenes and estimated durations.",
+        "Under 'Notes & tasks', create tasks with an owner and a deadline.",
+        "Use 'Checklists' for recurring checks and the 'Timeline' for an overview per discipline."]},
+      {"id": "live", "title": "Call the show (Live)", "image": "g4-live-caller.jpeg", "steps": [
+        "Open 'Live' and click 'New session'. Choose script, variant and whether it is a rehearsal or a performance, then click 'Start session'.",
+        "The caller sees the cue list and follows the position in the script. Put a cue in STANDBY and call GO at the right moment.",
+        "Operators open the 'Operator' view (also on a tablet or phone) and see their own cues, standbys and confirmations.",
+        "Outputs to consoles are off by default. Only enable them with 'Arm outputs' after a successful test; 'Block all outputs' stops everything immediately.",
+        "End the session and open 'Report' for the run, deviations and notes."],
+        "tip": "A repeated or lost GO is never re-sent automatically. Unknown deliveries must be verified by you."},
+      {"id": "intercom", "title": "Intercom and chat", "image": "g5-intercom.jpeg", "steps": [
+        "Open 'Intercom' via the message icon.",
+        "Choose a channel (Group, Discipline, Private or Announcements) and type a message.",
+        "Push-to-talk works on the local network: hold the talk button to speak. Audio is separate from show handling."]},
+      {"id": "ai", "title": "AI assistant (optional)", "image": "g5-ai.jpeg", "steps": [
+        "AI is off by default. The production owner enables it under 'AI' with their own key (OpenAI, Claude, Gemini) or a local Ollama model.",
+        "Let the AI detect, categorise or summarise Marks, or suggest tasks.",
+        "You must review every suggestion: accept or reject. Nothing is applied automatically. Usage is tracked."]},
+      {"id": "brand", "title": "Language and house style", "image": "g5-brand-de.jpeg", "steps": [
+        "Open 'Language & branding' via the palette icon.",
+        "Choose a house style, accent colour and logo for exports, and the production's default language.",
+        "Adjust terms per language (for example 'Mark' or 'Caller') so they match your own team."]},
+      {"id": "backup", "title": "Backups and restore", "image": "g6-reliability.jpeg", "steps": [
+        "The app creates restore points automatically before risky actions. Manually: 'Production settings' → 'Create restore point'.",
+        "Make a backup before every performance: 'Reliability' → 'Create backup' (or via Production settings). Every backup gets a SHA-256 check.",
+        "Check a backup with 'Verify'. Restoring always creates a new production; nothing is overwritten."]},
+      {"id": "preshow", "title": "Pre-show check and sign-off sheet", "image": "g6-signoff.jpeg", "steps": [
+        "Open 'Reliability' via the shield icon in the top bar.",
+        "Click 'Run diagnostics'. The host checks storage, disk space, backup, output authority, replication, unknown deliveries, devices, show lock, update status and clock.",
+        "Resolve every FAIL; assess every WARNING.",
+        "Click 'Sign-off sheet (PDF)' and choose Dutch or English. Print the sheet.",
+        "Tick the automatic and manual checks, initial them, note deviations and sign as stage manager and technical lead."],
+        "tip": "The bottom of the sheet carries a SHA-256 reference of the diagnostics, so a signed sheet provably belongs to one specific check."},
+      {"id": "standby", "title": "Standby host and manual takeover", "steps": [
+        "On the spare computer, set the role to 'Standby' and enter the primary host's address and a shared cluster secret. Do the same (role 'Primary') on the primary host.",
+        "On the standby, click 'Sync now' regularly. Only verified snapshots (SHA-256) are accepted.",
+        "If the primary fails, the standby never takes over by itself. An authorised person clicks 'Take over' and confirms.",
+        "The old primary is fenced. If it cannot be reached, explicitly confirm that it is really down.",
+        "After takeover, outputs are off. Check the situation and re-arm them deliberately."],
+        "tip": "Two hosts that cannot see each other never both lead: when in doubt the app blocks outputs."},
+      {"id": "updates", "title": "Install updates safely", "steps": [
+        "Updates are signed with the PWL update key. An update with an invalid signature is refused.",
+        "Updates can never be staged during a running performance.",
+        "Before staging, the app backs up every production. The update becomes active only after a manual restart.",
+        "Problems after the update? Use 'Roll back' before restarting."]},
+      {"id": "trouble", "title": "Troubleshooting", "steps": [
+        "Orange 'Host not reachable' label: the app shows the last loaded data. Changes are kept and sent later (never GO commands).",
+        "Error messages carry a code (ERR_0x....). Note the code when asking for help.",
+        "Made a mistake? Use Undo, a restore point or a backup.",
+        "In doubt before a performance? Run the diagnostics again and only sign off when no FAIL remains."]}
+    ]
+  }
+}

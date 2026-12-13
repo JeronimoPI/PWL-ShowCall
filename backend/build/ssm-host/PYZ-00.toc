@@ -5721,6 +5721,7 @@
   ('showlive', '/app/backend/showlive.py', 'PYMODULE'),
   ('shutil', '/usr/local/lib/python3.11/shutil.py', 'PYMODULE'),
   ('signal', '/usr/local/lib/python3.11/signal.py', 'PYMODULE'),
+  ('signoff', '/app/backend/signoff.py', 'PYMODULE'),
   ('site', '/usr/local/lib/python3.11/site.py', 'PYMODULE'),
   ('smtplib', '/usr/local/lib/python3.11/smtplib.py', 'PYMODULE'),
   ('socket', '/usr/local/lib/python3.11/socket.py', 'PYMODULE'),

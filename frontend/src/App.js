@@ -11,6 +11,8 @@ import Live from "@/pages/Live";
 import AiPage from "@/pages/AiPage";
 import Intercom from "@/pages/Intercom";
 import BrandPage from "@/pages/BrandPage";
+import ReliabilityPage from "@/pages/ReliabilityPage";
+import HelpPage from "@/pages/HelpPage";
 
 function Shell() {
   const { theme } = useSettings();
@@ -28,6 +30,8 @@ function Shell() {
           <Route path="/p/:pid/ai" element={<AiPage />} />
           <Route path="/p/:pid/intercom" element={<Intercom />} />
           <Route path="/p/:pid/brand" element={<BrandPage />} />
+          <Route path="/p/:pid/reliability" element={<ReliabilityPage />} />
+          <Route path="/help" element={<HelpPage />} />
         </Routes>
       </Router>
       <Toaster theme={theme} position="bottom-right" richColors closeButton />
