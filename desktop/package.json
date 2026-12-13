@@ -8,7 +8,7 @@
   "private": true,
   "scripts": {
     "start": "electron .",
-    "test": "node --test test/desktop.test.js",
+    "test": "node --test test/desktop.test.js && node test/sender_fuzz.js",
     "prepare-ui": "node scripts/prepare-ui.js",
     "smoke": "electron . --smoke --no-sandbox",
     "dist:win": "electron-builder --win nsis --x64",

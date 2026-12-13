@@ -19,7 +19,7 @@
 | Wheel availability for every pinned host dependency | `pip download --only-binary` cp311 | **win_amd64 / macOS x86_64 / macOS arm64 all resolve** |
 | Workflow lint | actionlint | **ok** |
 | Frontend E2E (reliability page, sign-off PDF NL/EN, backups, standby panel, updates, help/manual NL/EN, i18n EN/FR/DE) | testing agent iteration_12 | **100 % of flows**; 2 minor design items (FR top bar 1280 px overflow, untranslated diagnostics details) fixed afterwards, retest iteration_13 |
-| Windows x64 / macOS x64 / macOS arm64 installers | GitHub Actions | **not run from here** — push and run `desktop-build` |
+| Windows x64 / macOS x64 / macOS arm64 installers | GitHub Actions | run 49108184162 (commit f464f4b): macOS x64 + arm64 **success**, Windows **failed** (host tests). Windows host tests (autocrlf), i18n temp dir and desktop IPC sender checks have since been fixed; awaiting the GitHub run on the pushed commit |
 | Two physical hosts on a venue LAN (takeover drill) | — | **not run** (automated with two real host processes on one machine) |
 
 New tests/fixtures: `backend/tests/test_reliability.py` (T16/T22 + load), `test_signoff.py`, `test_standalone_build.py`, `tests/fixtures/dev_release_key.hex` (DEV ONLY), `tests/fixtures/plugins/`. Evidence: `docs/evidence/g6-reliability.jpeg`, `g6-signoff.jpeg`, `g6-signoff-nl.pdf`, `g6-signoff-en.pdf`; manual `docs/manual/manual-{nl,en}.pdf`.

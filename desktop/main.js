@@ -101,7 +101,7 @@ async function smoke(win) {
     await new Promise((r) => setTimeout(r, 1500));
     fs.writeFileSync(path.join(out, "02-workspace.png"), (await win.webContents.capturePage()).toPNG());
     result.blocked = blocked;
-    result.ok = result.pills > 0 && result.ipcRejected && result.nodeIsolated && blocked.length === 0;
+    result.ok = result.pills > 0 && !!result.ipc?.platform && result.ipcRejected && result.nodeIsolated && blocked.length === 0;
   } catch (e) { result.error = String(e); result.ok = false; }
   fs.writeFileSync(path.join(out, "smoke.json"), JSON.stringify(result, null, 1));
   app.exit(result.ok ? 0 : 1);

@@ -1,0 +1,27 @@
+{
+  "summary": "Reviewed and attacked desktop/ipc.js fileUrlToPath + trustedSender (path-based sender check). desktop unit tests 7/7 pass. Own adversarial set of 52 URLs (desktop/test/sender_fuzz.js) across win32/darwin/linux: 0 unexpected verdicts — no URL outside the ui folder was accepted. Tried: %2F/%5C encoded separators, %2e%2e / .%2E escapes, ..%5C, 'ui-evil' / 'ui.' / 'ui%20' look-alikes, the bare ui folder and ui/ (rejected), double slashes, file://localhost (accepted, correct), other hosts (rejected), UNC roots (same server accepted, other server rejected), file:////evil, encoded \\\\ hosts, drive-relative file:///D:ui and file:///D:a/..., D| drive form and encoded D%3A (accepted, both inside ui), other drive letters, NUL, bad percent-encoding, blob:/data:/devtools:/about:, a Windows URL checked with the linux platform setting, mixed case on darwin (rejected: stricter than the case-insensitive macOS file system, so it errs on the safe side), backslash inside a posix path. Linux Electron smoke files /tmp/g2s, g2p, g2l: ok true, with ipc.platform=linux, ipcRejected true, nodeIsolated true and blocked []. All three were written after the ipc.js change (17:43 vs 17:42). I did not re-run the full build-and-smoke. package.json dist:win is 'electron-builder --win nsis --x64'. Mac targets are unchanged, and no msi or portable target exists. The workflow checksum glob is (*.exe *.dmg *.zip) with nullglob, and it fails with 'no installer produced'. actionlint ok. Backend test_standalone_build.py: 6 passed. Real Windows runner not reachable; win32 behaviour simulated via the platform parameter only.",
+  "backend_issues": {"critical": [], "minor": [
+    {"endpoint": "desktop/main.js:104 smoke result.ok", "issue": "The brief says result.ok 'now also requires a successful app:info round trip', but main.js is unchanged since HEAD~2 and line 104 does not check result.ipc. The requirement holds only implicitly: if the app:info invoke is rejected, js() throws, the catch sets ok=false, and smoke.json still records the error. Suggest adding '&& result.ipc && result.ipc.platform === process.platform' to make it explicit."},
+    {"endpoint": "docs/adr/0019.md", "issue": "ADR 0019 does not mention the ERR_0x1014 Windows sender fix (the path-based check that ignores case on win32 only) or the NSIS-only Windows installer decision. The 'Windows test fixes' section covers only the plugin/i18n/UTF-8 fixes."}
+  ]},
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": ["/app/desktop/test/desktop.test.js", "/app/desktop/test/sender_fuzz.js", "/app/backend/tests/test_standalone_build.py"],
+  "action_items": [
+    "Optional: make smoke result.ok explicitly require result.ipc?.platform (main.js:104)",
+    "Document the Windows sender fix and the NSIS-only installer in docs/adr/0019.md",
+    "Confirm on a real GitHub windows-latest run (the smoke step should now pass)"
+  ],
+  "critical_code_review_comments": [
+    "trustedSender is sound. Decoding before resolve() means encoded separators and dots are normalised before the containment check. rel.startsWith('..') also rejects literal names like '...x' at the top of ui. That is stricter than needed, but safe.",
+    "On win32 the check ignores case for both the drive letter and the path, as the brief requires. On darwin it is case-sensitive, which is safe because loadFile builds the URL from the same __dirname, so the case matches.",
+    "Windows trailing-dot/space folder aliasing (e.g. 'ui.' == 'ui') is rejected rather than accepted, so it cannot be used for a bypass.",
+    "A relative uiRoot would be resolved against cwd. UI_ROOT is always path.join(__dirname,'ui'), so this is not reachable."
+  ],
+  "updated_files": ["/app/desktop/test/sender_fuzz.js (new, adversarial cases; run with node test/sender_fuzz.js)"],
+  "success_rate": {"backend": "100%", "frontend": "N/A (skipped per request)"},
+  "seed_data_creation": "none",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Sender fuzz: cd /app/desktop && node test/sender_fuzz.js (should print '52 cases, 0 unexpected' plus 1 INFO line). Unit tests: node --test test/desktop.test.js (7). Real Windows behaviour is unverified until a GitHub Actions windows-latest run passes the 'Offline desktop smoke' step.",
+  "rca of the issue": "Before the fix, trustedSender compared the URL pathname ('/D:/a/.../ui/index.html', forward slashes, leading slash) to UI_ROOT ('D:\\a\\...\\ui') by text prefix. On Windows that never matches, so every IPC call returned ERR_0x1014. The fix converts the file URL to a native path per platform and uses path.relative to check containment, ignoring case on win32 only. The fix is verified in simulation only, not yet on a real Windows runner."
+}

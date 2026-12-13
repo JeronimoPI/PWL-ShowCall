@@ -116,3 +116,4 @@ PWL designers/programmers (LX, video, audio, SFX, motion, deco), stage managers/
 - Pinned lockfiles renamed to yarn.lock.pinned (platform skipped yarn-ci.lock).
 - Simulated Windows checkout (autocrlf=true clone): ci_host_tests 126 passed; preview 138 passed/1 skipped.
 - Pending: real Windows GitHub run (GitHub connector not yet connected), commit SHA verification.
+- Windows desktop start fix: desktop/ipc.js path-based trustedSender (win32 drive/UNC, case-insensitive on Windows), smoke ok requires app:info, NSIS-only Windows installer, sender fuzz (52 cases) in yarn test. testing agent iteration_16 pass. Awaiting real GitHub Windows run after Save to GitHub.
