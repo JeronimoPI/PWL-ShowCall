@@ -1,0 +1,8 @@
+{
+ "name": "upper",
+ "version": "1.0.0",
+ "description": "Uppercase text (demo export transform)",
+ "permissions": [],
+ "entry": "plugin.py",
+ "signature": "UQgh8PQ6WOPtDwsufJuyUf5H1vEn+K+HrfEr+Zpk1drjdBTQv5ULKB6EgMRUvbsCIOAQQCLozSIiwIu7uJLCCQ=="
+}

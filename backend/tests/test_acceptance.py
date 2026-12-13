@@ -1,6 +1,7 @@
 # Gate-1 acceptance tests T01 T02 T06 T10 T11 T17 T19 (+T21 package safety). Run against any host:
 #   SSM_API_BASE=http://127.0.0.1:8790 python -m pytest tests/test_acceptance.py   (desktop/SQLite host)
 #   python -m pytest tests/test_acceptance.py                                       (preview/Mongo host)
+from tests._paths import ROOT
 import hashlib
 import io
 import json
@@ -11,9 +12,9 @@ import requests
 
 BASE = (os.environ.get("SSM_API_BASE") or "").rstrip("/")
 if not BASE:
-    BASE = next(line.split("=", 1)[1].strip() for line in open("/app/frontend/.env") if line.startswith("REACT_APP_BACKEND_URL="))
+    BASE = next(line.split("=", 1)[1].strip() for line in open(ROOT + "/frontend/.env") if line.startswith("REACT_APP_BACKEND_URL="))
 API = f"{BASE}/api"
-FIX = "/app/tests/fixtures"
+FIX = ROOT + "/tests/fixtures"
 S = requests.Session()
 
 

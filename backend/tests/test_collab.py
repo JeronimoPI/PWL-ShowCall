@@ -1,6 +1,7 @@
 # Gate-2 acceptance tests T03 T04 T05 T15 T21 (collaboration, ACL, versions, mobile sync, security).
 #   python -m pytest tests/test_collab.py                                       (preview/Mongo host)
 #   SSM_API_BASE=http://127.0.0.1:8790 python -m pytest tests/test_collab.py    (desktop/SQLite host on loopback)
+from tests._paths import ROOT
 import asyncio
 import json
 import os
@@ -11,9 +12,9 @@ import websockets
 
 BASE = (os.environ.get("SSM_API_BASE") or "").rstrip("/")
 if not BASE:
-    BASE = next(line.split("=", 1)[1].strip() for line in open("/app/frontend/.env") if line.startswith("REACT_APP_BACKEND_URL="))
+    BASE = next(line.split("=", 1)[1].strip() for line in open(ROOT + "/frontend/.env") if line.startswith("REACT_APP_BACKEND_URL="))
 API = f"{BASE}/api"
-FIX = "/app/tests/fixtures"
+FIX = ROOT + "/tests/fixtures"
 S = requests.Session()
 
 
@@ -316,7 +317,7 @@ def test_t03_queued_edit_requires_revision_and_legacy_marks_migrated(prod, cats,
 
 def test_t05_fuzzy_candidate_snaps_to_word_boundaries():
     import sys
-    sys.path.insert(0, "/app/backend")
+    sys.path.insert(0, ROOT + "/backend")
     from versions import match_anchor
     r = match_anchor({"type": "text", "quote": "Opa, waarom is het", "prefix": "LOTTE: ", "suffix": " hier"},
                      [{"id": "b1", "text": "LOTTE: Opaatje, waarom is het altijd zo donker hier?"}])

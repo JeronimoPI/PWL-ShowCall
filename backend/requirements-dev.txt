@@ -1,0 +1,6 @@
+# Build + test tooling for CI and local builds (public PyPI).
+-r requirements-host.txt
+pyinstaller==6.22.3
+pytest==9.2.0
+pytest-xdist==3.8.0
+requests==2.34.2

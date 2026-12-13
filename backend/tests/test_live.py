@@ -1,6 +1,7 @@
 # Gate-4 acceptance tests T07 (showcalling) and T08 (external communication) + disconnect, duplicate invocation and crash tests.
 #   python -m pytest tests/test_live.py                                     (preview/Mongo host)
 #   SSM_API_BASE=http://127.0.0.1:8790 python -m pytest tests/test_live.py  (desktop/SQLite host)
+from tests._paths import ROOT
 import os
 import socket
 import struct
@@ -15,7 +16,7 @@ import requests
 
 BASE = (os.environ.get("SSM_API_BASE") or "").rstrip("/")
 if not BASE:
-    BASE = next(line.split("=", 1)[1].strip() for line in open("/app/frontend/.env") if line.startswith("REACT_APP_BACKEND_URL="))
+    BASE = next(line.split("=", 1)[1].strip() for line in open(ROOT + "/frontend/.env") if line.startswith("REACT_APP_BACKEND_URL="))
 API = f"{BASE}/api"
 S = requests.Session()
 
@@ -56,7 +57,7 @@ def cats(prod):
 
 @pytest.fixture(scope="module")
 def marks(prod, cats):
-    with open("/app/tests/fixtures/version_v1.txt", "rb") as f:
+    with open(ROOT + "/tests/fixtures/version_v1.txt", "rb") as f:
         sid = S.post(f"{API}/productions/{prod['id']}/scripts", files={"file": ("v1.txt", f, "text/plain")}).json()["id"]
     script = S.get(f"{API}/scripts/{sid}").json()
     out = {}
@@ -372,7 +373,6 @@ def test_protocol_tcp_and_http_loopback(session, marks, prod):
 
 # ---------- crash during send (SQLite desktop host, killed and restarted) ----------
 def test_crash_during_delayed_send_becomes_unknown_not_replayed(tmp_path):
-    import signal
     from tests.test_cross_host import _start, free_port
     port = free_port()
     u = f"http://127.0.0.1:{port}/api"
@@ -387,7 +387,7 @@ def test_crash_during_delayed_send_becomes_unknown_not_replayed(tmp_path):
         for a in ("standby", "go"):
             requests.post(f"{u}/sessions/{s['id']}/actions", json={"operation_id": op(), "action": a, "mark_ids": [mk["id"]]})
         assert requests.get(f"{u}/sessions/{s['id']}").json()["dispatches"][0]["status"] == "scheduled"
-        p.send_signal(signal.SIGKILL)
+        p.kill()
         p.wait()
         p = _start(tmp_path, port)
         v = requests.get(f"{u}/sessions/{s['id']}").json()

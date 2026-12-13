@@ -1,6 +1,7 @@
 # Gate-3 acceptance tests T12 T13 T18 (timeline, tasks/checklists, groups/dependencies) + templates/exports/packages.
 #   python -m pytest tests/test_production.py                                     (preview/Mongo host)
 #   SSM_API_BASE=http://127.0.0.1:8790 python -m pytest tests/test_production.py  (desktop/SQLite host)
+from tests._paths import ROOT
 import os
 import uuid
 import pytest
@@ -8,7 +9,7 @@ import requests
 
 BASE = (os.environ.get("SSM_API_BASE") or "").rstrip("/")
 if not BASE:
-    BASE = next(line.split("=", 1)[1].strip() for line in open("/app/frontend/.env") if line.startswith("REACT_APP_BACKEND_URL="))
+    BASE = next(line.split("=", 1)[1].strip() for line in open(ROOT + "/frontend/.env") if line.startswith("REACT_APP_BACKEND_URL="))
 API = f"{BASE}/api"
 S = requests.Session()
 
@@ -36,7 +37,7 @@ def cats(prod):
 
 @pytest.fixture(scope="module")
 def script(prod):
-    with open("/app/tests/fixtures/version_v1.txt", "rb") as f:
+    with open(ROOT + "/tests/fixtures/version_v1.txt", "rb") as f:
         r = S.post(f"{API}/productions/{prod['id']}/scripts", files={"file": ("v1.txt", f, "text/plain")})
     return S.get(f"{API}/scripts/{r.json()['id']}").json()
 

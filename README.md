@@ -31,14 +31,14 @@ docs/               ADRs 0001–0016, risk register, migration plan, test plan +
 ## Reproduce
 ```bash
 # 1. host tests (unit + SQLite store + two-host offline package roundtrip)
-cd backend && pip install -r requirements.txt
+cd backend && pip install --index-url https://pypi.org/simple -r requirements-dev.txt   # public PyPI only, Python 3.11; requirements-host.txt = host runtime
 python -m pytest tests/test_core.py tests/test_store_sqlite.py tests/test_cross_host.py -n 0 -q
 # 2. API/acceptance suite against a desktop (SQLite) host
 STORE=sqlite OWNER_ACCESS=loopback DATA_DIR=/tmp/ssm CORS_ORIGINS='*' SSM_TEST_HOOKS=1 python server.py --port 8790 &
 SSM_API_BASE=http://127.0.0.1:8790 python -m pytest tests/test_acceptance.py tests/test_collab.py tests/test_production.py tests/test_live.py tests/test_advanced.py tests/test_ssm_api.py -q
 python -m pytest tests/test_lan_tls.py -q          # LAN TLS host on this machine's interface IP
 # 3. host binary
-pip install pyinstaller
+python scripts/ci_host_tests.py   # all host suites on SQLite, offline (same as CI); pyinstaller comes from requirements-dev.txt
 pyinstaller --clean --noconfirm --onefile --name ssm-host --collect-submodules uvicorn --collect-submodules argon2 --hidden-import store_sqlite \
   --hidden-import collab --hidden-import versions --hidden-import authz --hidden-import lan_tls --hidden-import production --hidden-import showlive --hidden-import adapters --hidden-import ai --hidden-import intercom --hidden-import branding --collect-submodules httpx \
   --distpath ../desktop/host server.py

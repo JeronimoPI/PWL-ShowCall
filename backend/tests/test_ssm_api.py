@@ -1,16 +1,17 @@
 # PWL Show Script Manager - API regression tests (productions, scripts, marks, categories, annotations, imports, exports, packages)
+from tests._paths import ROOT
 import os
 import pytest
 import requests
 
 BASE_URL = (os.environ.get("SSM_API_BASE") or os.environ.get("REACT_APP_BACKEND_URL", "")).rstrip("/")
 if not BASE_URL:
-    with open("/app/frontend/.env") as f:
+    with open(ROOT + "/frontend/.env") as f:
         for line in f:
             if line.startswith("REACT_APP_BACKEND_URL="):
                 BASE_URL = line.split("=", 1)[1].strip().rstrip("/")
 API = f"{BASE_URL}/api"
-FIX = "/app/tests/fixtures"
+FIX = ROOT + "/tests/fixtures"
 S = requests.Session()
 CREATED = []
 

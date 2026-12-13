@@ -32,6 +32,7 @@ import showlive
 import ai
 import intercom
 import branding
+import reliability
 from core import PLAN_COLLS, LIVE_COLLS, ADV_COLLS, ensure_editable
 
 INDEXES = {
@@ -1196,6 +1197,8 @@ app.include_router(showlive.router)
 app.include_router(ai.router)
 app.include_router(intercom.router)
 app.include_router(branding.router)
+app.include_router(reliability.router)
+app.include_router(reliability.peer)
 
 
 async def _ai_create_mark(pid, script_id, category_id, anchor, title):
@@ -1259,8 +1262,14 @@ async def shutdown():
     client.close()
 
 
+reliability.HOOKS.update(snapshot=snapshot, clone_production=clone_production, create_backup=create_backup)
+
 if __name__ == "__main__":
     import sys
+    if "--plugin-runner" in sys.argv:  # frozen binary: same isolated runner as backend/plugin_runner.py
+        import plugin_runner
+        plugin_runner.main()
+        sys.exit(0)
     if "--bind" in sys.argv:
         # LAN mode (ADR-0009): TLS on the chosen interface + loopback HTTP for the local desktop UI.
         import lan_tls

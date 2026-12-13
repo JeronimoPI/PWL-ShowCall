@@ -1,5 +1,6 @@
 # Offline cross-host smoke: machine A (SQLite) exports a package, machine B (fresh SQLite data dir) reopens it.
 # Simulates macOS → Windows transfer: package content is OS-independent (POSIX zip paths, SHA-256 blobs, UTF-8 JSON).
+from tests._paths import ROOT
 import hashlib
 import io
 import os
@@ -48,7 +49,7 @@ def hosts(tmp_path_factory):
 def test_offline_cross_host_package_roundtrip(hosts):
     a, b = hosts
     sample = next(p for p in requests.get(f"{a}/productions").json() if p["sample"])
-    pdf = open("/app/tests/fixtures/sample_script.pdf", "rb").read()
+    pdf = open(ROOT + "/tests/fixtures/sample_script.pdf", "rb").read()
     requests.post(f"{a}/productions/{sample['id']}/scripts", files={"file": ("ü-script — v2.pdf", pdf, "application/pdf")})
     pkg = requests.get(f"{a}/productions/{sample['id']}/export", params={"fmt": "package", "password": "geheim"}).content
     assert pkg.startswith(b"PWLSSMENC1")

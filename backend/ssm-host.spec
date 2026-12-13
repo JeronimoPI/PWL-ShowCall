@@ -1,7 +1,7 @@
 # -*- mode: python ; coding: utf-8 -*-
 from PyInstaller.utils.hooks import collect_submodules
 
-hiddenimports = ['store_sqlite', 'collab', 'versions', 'authz', 'lan_tls', 'production', 'showlive', 'adapters', 'ai', 'intercom', 'branding']
+hiddenimports = ['store_sqlite', 'collab', 'versions', 'authz', 'lan_tls', 'production', 'showlive', 'adapters', 'ai', 'intercom', 'branding', 'reliability', 'plugin_runner']
 hiddenimports += collect_submodules('uvicorn')
 hiddenimports += collect_submodules('argon2')
 hiddenimports += collect_submodules('httpx')
@@ -11,7 +11,7 @@ a = Analysis(
     ['server.py'],
     pathex=[],
     binaries=[],
-    datas=[],
+    datas=[('release_keys.json', '.')],
     hiddenimports=hiddenimports,
     hookspath=[],
     hooksconfig={},

@@ -1,0 +1,8 @@
+{
+ "name": "evil",
+ "version": "1.0.0",
+ "description": "Misbehaving plugin for isolation tests",
+ "permissions": [],
+ "entry": "plugin.py",
+ "signature": "4MsNbjP2ncOgH5Da6NEy/Bn1oyCFEn8cwx24SA2Nsfel3KXrPtZS2HxF8fRgxx0anPtAYoK5VFEzI+iJuIaxAw=="
+}

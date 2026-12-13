@@ -2,6 +2,7 @@
 #   python -m pytest tests/test_advanced.py                                     (preview/Mongo host)
 #   SSM_API_BASE=http://127.0.0.1:8790 python -m pytest tests/test_advanced.py  (desktop/SQLite host)
 # The AI provider is a real local Ollama-compatible HTTP server in this test process (counts every request).
+from tests._paths import ROOT
 import io
 import json
 import os
@@ -18,7 +19,7 @@ import requests
 
 BASE = (os.environ.get("SSM_API_BASE") or "").rstrip("/")
 if not BASE:
-    BASE = next(line.split("=", 1)[1].strip() for line in open("/app/frontend/.env") if line.startswith("REACT_APP_BACKEND_URL="))
+    BASE = next(line.split("=", 1)[1].strip() for line in open(ROOT + "/frontend/.env") if line.startswith("REACT_APP_BACKEND_URL="))
 API = f"{BASE}/api"
 S = requests.Session()
 HITS = []
@@ -66,7 +67,7 @@ def ollama():
 @pytest.fixture(scope="module")
 def prod():
     p = S.post(f"{API}/productions", json={"name": "TEST_gate5"}).json()
-    with open("/app/tests/fixtures/version_v1.txt", "rb") as f:
+    with open(ROOT + "/tests/fixtures/version_v1.txt", "rb") as f:
         sid = S.post(f"{API}/productions/{p['id']}/scripts", files={"file": ("v1.txt", f, "text/plain")}).json()["id"]
     p["script"] = S.get(f"{API}/scripts/{sid}").json()
     p["cats"] = {c["prefix"]: c for c in S.get(f"{API}/productions/{p['id']}/categories").json()}
@@ -154,7 +155,7 @@ def test_t14_cache_per_version_and_usage(prod, ollama):
 
 def test_t14_no_route_to_go_and_paused_during_show(prod, ollama):
     ai_on(prod, ollama)
-    src = open("/app/backend/ai.py").read()
+    src = open(ROOT + "/backend/ai.py").read()
     assert "showlive" not in src and "adapters" not in src and "dispatch" not in src
     s = S.post(f"{API}/productions/{prod['id']}/sessions", json={"name": "AI show", "mode": "show"}).json()
     try:
@@ -231,7 +232,7 @@ def test_t20_audio_outage_has_no_effect_on_showcalling(prod):
     finally:
         S.post(f"{API}/intercom/state", json={"enabled": True})
         S.post(f"{API}/sessions/{s['id']}/end")
-    assert "showlive" not in open("/app/backend/intercom.py").read()
+    assert "showlive" not in open(ROOT + "/backend/intercom.py").read()
 
 
 # ---------- T23 ----------
@@ -264,7 +265,7 @@ def test_t23_status_codes_stable_in_every_language(prod):
 
 
 def test_t23_dictionaries_complete_and_safe():
-    if not shutil.which("node") or not os.path.exists("/app/frontend/scripts/check-i18n.mjs"):
+    if not shutil.which("node") or not os.path.exists(ROOT + "/frontend/scripts/check-i18n.mjs"):
         pytest.skip("node/frontend not available")
-    r = subprocess.run(["node", "scripts/check-i18n.mjs"], cwd="/app/frontend", capture_output=True, text=True, timeout=60)
+    r = subprocess.run(["node", "scripts/check-i18n.mjs"], cwd=ROOT + "/frontend", capture_output=True, text=True, timeout=60)
     assert r.returncode == 0, r.stdout + r.stderr

@@ -1,16 +1,17 @@
 """Dev-time tool (gate 5): builds FR/DE UI dictionaries with ChatGPT from the EN source strings.
-Run: cd /app/frontend && node scripts/dump-i18n.mjs > /tmp/i18n_src.json && python /app/scripts/translate_ui.py
+Run: cd frontend && node scripts/dump-i18n.mjs > /tmp/i18n_src.json && OPENAI_API_KEY=... python scripts/translate_ui.py
+Uses the public OpenAI Chat Completions API (any OpenAI-compatible endpoint via OPENAI_BASE_URL). Dev-time only, never part of the app.
 Output: frontend/src/lib/i18n_fr.json, i18n_de.json (machine translation, marked as draft for native review)."""
 import asyncio
 import json
 import os
 import re
-import uuid
-
-from emergentintegrations.llm.chat import LlmChat, UserMessage
+import httpx
 
 SRC = json.load(open("/tmp/i18n_src.json"))
-OUT = "/app/frontend/src/lib"
+OUT = os.path.join(os.path.dirname(__file__), "..", "frontend", "src", "lib")
+BASE = os.environ.get("OPENAI_BASE_URL", "https://api.openai.com/v1").rstrip("/")
+MODEL = os.environ.get("OPENAI_MODEL", "gpt-5.2")
 BATCH = 120
 SYS = ("You translate the user interface of a professional theatre show-script application (lighting, sound, video, stage management cues "
        "called 'Marks'; GO/STANDBY are calls). Return ONLY a JSON object mapping each given key to its translation. Keep placeholders like "
@@ -25,8 +26,12 @@ async def run(lang, name):
     items = list(todo.items())
     for i in range(0, len(items), BATCH):
         part = dict(items[i:i + BATCH])
-        chat = LlmChat(api_key=os.environ["EMERGENT_LLM_KEY"], session_id=str(uuid.uuid4()), system_message=SYS).with_model("openai", "gpt-5.2")
-        txt = await chat.send_message(UserMessage(text=f"Target language: {name}.\n" + json.dumps(part, ensure_ascii=False)))
+        async with httpx.AsyncClient(timeout=180) as c:
+            r = await c.post(f"{BASE}/chat/completions", headers={"Authorization": f"Bearer {os.environ['OPENAI_API_KEY']}"},
+                             json={"model": MODEL, "response_format": {"type": "json_object"}, "messages": [
+                                 {"role": "system", "content": SYS}, {"role": "user", "content": f"Target language: {name}.\n" + json.dumps(part, ensure_ascii=False)}]})
+        r.raise_for_status()
+        txt = r.json()["choices"][0]["message"]["content"]
         m = re.search(r"\{.*\}", txt, re.S)
         got = json.loads(m.group(0)) if m else {}
         done.update({k: v for k, v in got.items() if k in part and isinstance(v, str)})

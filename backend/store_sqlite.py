@@ -1,16 +1,19 @@
 """SQLite (WAL) document store with the subset of the Motor API used by the host (ADR-0006)."""
 import json
+import os
+import shutil
 import sqlite3
 import threading
 from datetime import datetime, timezone
 from pathlib import Path
 
-SCHEMA_VERSION = 5
+SCHEMA_VERSION = 6
 COLLECTIONS = ["productions", "scripts", "categories", "marks", "annotations", "imports", "audit", "restore_points", "templates", "backup_records"]
 # v2 (gate 2): identity, ACL, devices, events/outbox operations and script versions.
 COLLECTIONS_V2 = ["users", "roles", "memberships", "devices", "pairings", "events", "operations", "script_versions"]
 # v3 (gate 3): production planning.
 COLLECTIONS_V3 = ["sections", "timings", "runs", "tasks", "checklists", "checklist_runs", "groups", "dependencies", "variants"]
+COLLECTIONS_V6 = ["cluster", "cluster_log", "replicas", "update_state"]
 COLLECTIONS_V5 = ["ai_settings", "ai_keys", "ai_runs", "ai_suggestions", "ai_usage", "ai_cache", "channels", "messages", "chat_prefs"]
 COLLECTIONS_V4 = ["sessions", "session_marks", "show_events", "dispatches", "live_ops", "output_devices", "output_maps"]
 
@@ -203,6 +206,20 @@ class SqliteStore:
         return _Tx(self)
 
     def migrate(self):
+        """All migrations run in one transaction; a failure rolls back to the compatible previous schema and keeps a file snapshot."""
+        cur = self.conn.execute("SELECT name FROM sqlite_master WHERE name='schema_migrations'").fetchone()
+        if cur:
+            v = self.conn.execute("SELECT COALESCE(MAX(version), 0) FROM schema_migrations").fetchone()[0]
+            if v < SCHEMA_VERSION:
+                self.conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+                db_file = self.conn.execute("PRAGMA database_list").fetchone()[2]
+                shutil.copy2(db_file, f"{db_file}.pre-v{SCHEMA_VERSION}.bak")
+        try:
+            self._migrate()
+        except Exception as e:
+            raise RuntimeError(f"migration to schema {SCHEMA_VERSION} failed, data kept at the previous schema: {e}") from e
+
+    def _migrate(self):
         with self.tx():
             self.conn.execute("CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL)")
             current = self.conn.execute("SELECT COALESCE(MAX(version), 0) FROM schema_migrations").fetchone()[0]
@@ -231,6 +248,12 @@ class SqliteStore:
                     self.conn.execute(f'CREATE TABLE IF NOT EXISTS "{c}" (id TEXT PRIMARY KEY, production_id TEXT, doc TEXT NOT NULL)')
                     self.conn.execute(f'CREATE INDEX IF NOT EXISTS "ix_{c}_production" ON "{c}" (production_id)')
                 self.conn.execute("INSERT INTO schema_migrations VALUES (5, ?)", (datetime.now(timezone.utc).isoformat(),))
+            if current < 6:
+                for c in COLLECTIONS_V6:
+                    self.conn.execute(f'CREATE TABLE IF NOT EXISTS "{c}" (id TEXT PRIMARY KEY, production_id TEXT, doc TEXT NOT NULL)')
+                if os.environ.get("SSM_TEST_FAIL_MIGRATION") == "6":
+                    raise RuntimeError("simulated migration failure (test hook)")
+                self.conn.execute("INSERT INTO schema_migrations VALUES (6, ?)", (datetime.now(timezone.utc).isoformat(),))
             if current > SCHEMA_VERSION:
                 raise RuntimeError(f"ERR_0x100F database schema {current} is newer than this app ({SCHEMA_VERSION})")
 

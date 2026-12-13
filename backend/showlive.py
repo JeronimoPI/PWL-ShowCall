@@ -17,6 +17,7 @@ from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
 import adapters as ad
+import reliability
 from authz import resolve_principal, guard, guard_member, current, readable_categories, can
 from core import db, now, new_id, get_or_404, audit, fail, emit
 
@@ -210,6 +211,7 @@ async def end_session(sid: str):
 class ArmIn(BaseModel):
     armed: bool
     confirm: bool = False
+    standalone_ok: bool = False
 
 
 @router.post("/sessions/{sid}/arm")
@@ -226,6 +228,8 @@ async def arm_session(sid: str, body: ArmIn):
             fail("ERR_0x1042", "arm outputs")
         if (await get_or_404("productions", s["production_id"])).get("outputs_blocked"):
             fail("ERR_0x1046", "outputs are globally blocked")
+        if blk := await reliability.confirm_authority(body.standalone_ok):
+            fail("ERR_0x1046", blk)
     async with _locks.setdefault(sid, asyncio.Lock()):
         s = await get_or_404("sessions", sid)
         s.update(armed=body.armed, authority=HOST_ID)
@@ -384,6 +388,8 @@ async def dispatch_mark(s, x):
             reason = "device removed"
         elif await is_safety(mark["category_id"]):
             reason = "safety category — never sent"
+        elif s["mode"] != "practice" and (blk := await reliability.may_output()):
+            reason = blk
         elif s["mode"] != "practice":
             reason = ("outputs globally blocked" if prod.get("outputs_blocked") else "outputs disarmed" if not s.get("armed")
                       else "this host has no output authority" if s.get("authority") != HOST_ID else "device disabled" if not dev.get("enabled") else None)

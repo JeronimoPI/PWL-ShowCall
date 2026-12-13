@@ -1,0 +1,1 @@
+{"_comment": "Trusted ed25519 release/plugin keys (hex). DEV TEST KEY ONLY (private half in tests/fixtures/dev_release_key.hex) — replace with PWL key before release; several keys allow rotation.", "ed25519": ["785efd91aec94f2f92ebc92f4cb30947df1010fab026f48f4b399c17710662fa"]}
