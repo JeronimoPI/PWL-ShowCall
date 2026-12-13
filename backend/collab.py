@@ -1,4 +1,5 @@
 """Gate 2 collaboration API: accounts, roles/ACL, devices, QR pairing, events + WebSocket, LAN info (F03/F04/F15/F21)."""
+from websockets.exceptions import ConnectionClosed
 import asyncio
 import os
 from typing import Optional
@@ -351,7 +352,7 @@ async def events_ws(ws: WebSocket, pid: str, after: int = 0):
                     readable = await readable_categories(pid)
             if await visible_event(ev, readable):
                 await ws.send_json(ev)
-    except (WebSocketDisconnect, RuntimeError):
+    except (WebSocketDisconnect, RuntimeError, ConnectionClosed):
         pass
     finally:
         SUBSCRIBERS.get(pid, set()).discard(q)

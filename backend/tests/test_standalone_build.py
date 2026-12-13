@@ -1,4 +1,5 @@
 # Standalone desktop build invariants (no Emergent deps, workflow sanity). Static checks; fast, offline.
+import json
 import re
 import subprocess
 from pathlib import Path
@@ -49,3 +50,9 @@ def test_pinned_ci_lockfiles_match_lockfiles():
         assert ci.exists(), f"{d}/yarn-ci.lock missing: CI would resolve unpinned versions"
         if lock.exists():
             assert ci.read_bytes() == lock.read_bytes(), f"{d}/yarn-ci.lock is stale: cp {d}/yarn.lock {d}/yarn-ci.lock"
+
+
+def test_installer_icons_referenced_by_electron_builder_exist():
+    cfg = json.loads((Path(ROOT) / "desktop/package.json").read_text())["build"]
+    for os_ in ("mac", "win"):
+        assert (Path(ROOT) / "desktop" / cfg[os_]["icon"]).is_file(), f"missing {cfg[os_]['icon']}: electron-builder fails on {os_}"

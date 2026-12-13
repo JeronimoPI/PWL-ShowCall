@@ -104,3 +104,9 @@ PWL designers/programmers (LX, video, audio, SFX, motion, deco), stage managers/
 - CI signs release manifest when RELEASE_SIGNING_KEY secret is set.
 - Tests: preview 124 passed/1 skipped; clean-venv SQLite 121 passed; binary 99 passed; smoke ok; testing agent iteration_12/13 pass.
 - Backlog: run GitHub Actions on real runners; PWL production signing key; Apple/Windows certs; external backup targets; physical two-host takeover drill; native FR/DE review.
+
+## Dec 2026 — Build fix re-reported
+- GitHub still ran the old workflow (repo not yet saved to GitHub). Local workflow never installs requirements.txt.
+- Added committed pinned lockfiles frontend/yarn-ci.lock, desktop/yarn-ci.lock (platform doesn't commit yarn.lock); CI copies them.
+- Added missing desktop/build/icon.icns + icon.ico (electron-builder would fail on win/mac); checksums include .msi; WS ConnectionClosed caught.
+- Clean-clone replay of workflow on Linux: install OK, pip check OK, 123 host tests, frontend/desktop builds, PyInstaller, binary 99 API tests, Electron smoke, pack — all pass. testing agent iteration_14 pass. Real Windows/macOS runners still unverified.

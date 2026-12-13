@@ -1,0 +1,31 @@
+{
+  "summary": "Ran the GitHub runner steps in a clean clone of the tracked files (/tmp/ta_gh, HEAD 91b1d09) on Linux. The workflow, test_standalone_build, test_collab and test_signoff were already committed and identical to /app. Only frontend/yarn-ci.lock and desktop/yarn-ci.lock were untracked, so they were copied in. (1) No emergentintegrations or litellm in any requirements*.txt, pyproject, setup.cfg or yml/yaml file, and no python import of emergentintegrations. (2) Fresh venv with /usr/local/bin/python3.11: `pip install --index-url https://pypi.org/simple -r backend/requirements-dev.txt` rc=0, `pip check` gives 'No broken requirements found', `compileall -q backend scripts` rc=0, no emergent or litellm packages installed. (3) `env -i PATH=/usr/bin:/bin HOME=/tmp venv/bin/python scripts/ci_host_tests.py` rc=0 with 122 passed (offline SQLite, no Mongo, no keys). (4) Frontend: copied yarn-ci.lock to yarn.lock, then `yarn install --frozen-lockfile --ignore-optional` rc=0. The @emergentbase tarballs were not downloaded (not in node_modules or the yarn cache). `yarn build` with PUBLIC_URL=. REACT_APP_BACKEND_URL=http://127.0.0.1:8765 and CI=true (as GitHub sets it, so warnings count as errors) compiled successfully, and grep finds no emergentbase in build/static/js. (5) Desktop: copied the lock, `yarn install --frozen-lockfile` rc=0, `yarn test` 4 pass / 0 fail. (6) actionlint rc=0. (7) Extra check: the exact PyInstaller command line from the workflow built desktop/host/ssm-host (linux). The binary started offline on SQLite and GET /api/productions returned 200. (8) /app/backend: `pytest tests/test_standalone_build.py` gave 5 passed. Workflow review: matrix is windows-latest x64 / macos-15 arm64 / macos-15-intel x64 with an arch assertion; python 3.11 everywhere; pip cache keyed on backend/requirements-*.txt; only requirements-dev.txt (which includes -r requirements-host.txt) is installed, never requirements.txt; no `|| true` and no continue-on-error; if-no-files-found: error. The bash-only constructs ([ -f ], cp, shopt nullglob, arrays, sha256sum or shasum) all sit in steps with `shell: bash`, which is Git Bash on Windows. Steps without a shell setting (pyinstaller, the package step, the warning echo) are pwsh-safe. PyInstaller 6 accepts the ':' --add-data separator on Windows. No blocking defect found. Real GitHub runners could not be run from here.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "WS /api/productions/{id}/ws (backend/collab.py events_ws ~L353)", "issue": "If a client disconnects and a broadcast event is then sent, ws.send_json raises websockets.exceptions.ConnectionClosedOK. The except block only catches (WebSocketDisconnect, RuntimeError), so uvicorn logs 'ERROR: Exception in ASGI application' with a full traceback during the CI host tests. Tests still pass; this is log noise that looks like a failure in CI logs. Fix: also catch websockets.exceptions.ConnectionClosed (or Exception) around the send."}
+    ]
+  },
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "workflow_review_notes": [
+    "desktop/package.json sets mac.icon=build/icon.icns and win.icon=build/icon.ico, but desktop/build/ does not exist in /app or in git. app-builder's icon resolver returns isFallback=true with no error, so packaging does NOT fail. Installers will use the default Electron icon (branding gap only). Add the icons or remove the keys.",
+    "The Checksums step only hashes *.exe *.dmg *.zip. The Windows target also produces an .msi, which is uploaded but has no SHA256 (the signed manifest from release_sign.py does include every dist file). Minor: add *.msi to the glob.",
+    "frontend/yarn-ci.lock and desktop/yarn-ci.lock are still untracked in /app (not gitignored). If they do not reach GitHub, `[ -f yarn.lock ] || cp yarn-ci.lock yarn.lock` fails because the file is missing, and the job stops at that step. The user must save/push them, together with the rest of the repo, to GitHub."
+  ],
+  "rca of the issue": "The user's GitHub log 'No matching distribution found for emergentintegrations==0.2.2' cannot be reproduced from the current tracked files: no requirements file or workflow in HEAD references emergentintegrations, and the workflow installs only requirements-dev.txt and requirements-host.txt from public PyPI. The user's GitHub repo must still have the old workflow or requirements. Fix: push the current repo (including frontend/yarn-ci.lock and desktop/yarn-ci.lock) to GitHub with 'Save to GitHub', then re-run the workflow.",
+  "test_report_links": ["/app/backend/tests/test_standalone_build.py", "/app/scripts/ci_host_tests.py", "/tmp/ta_host2.log", "/tmp/ta_fe.log", "/tmp/ta_pyi.log"],
+  "action_items": [
+    "Make sure the user pushes the current repo to GitHub, including frontend/yarn-ci.lock and desktop/yarn-ci.lock. Without them the Build UI and Desktop steps fail at the cp.",
+    "Optional: catch websockets ConnectionClosed in collab.events_ws to remove the ASGI traceback noise in CI logs.",
+    "Optional: add desktop/build/icon.ico and icon.icns (or drop the icon keys) and add *.msi to the Checksums glob."
+  ],
+  "critical_code_review_comments": [
+    "The workflow is sound and passes actionlint, and all steps replay on Linux. Remaining risk is limited to platform-specific behaviour on real Windows and macOS runners, which cannot be run here."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "100%", "frontend": "skipped (build step verified only)"},
+  "seed_data_creation": "none (temp SQLite DATA_DIRs only)",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Clean-clone replay in /tmp/ta_gh with venv /tmp/ta_venv: pip OK, 122 host tests passed, frontend build OK with CI=true, desktop 4/4, PyInstaller binary OK, actionlint OK. Only the yarn-ci.lock files are untracked. Real GitHub runs are still unverified."
+}
