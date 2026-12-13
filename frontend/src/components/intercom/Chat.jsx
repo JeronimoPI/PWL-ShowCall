@@ -86,7 +86,7 @@ export function Chat({ client, pid, cats, marks, people, t, err, tick, compact }
                   {m.priority !== "normal" && <span className="font-mono uppercase text-[hsl(var(--gold))]">{t(`prio.${m.priority}`)}</span>}
                   {m.mark_id && <span className="flex items-center gap-0.5 font-mono"><Link2 className="h-3 w-3" />{markName[m.mark_id] || "Mark"}</span>}</p>
                 <p className="whitespace-pre-wrap text-sm">{m.text}</p>
-                <p className="flex items-center gap-1 text-[10px] text-muted-foreground" data-testid={`message-read-${m.id}`}><CheckCheck className="h-3 w-3" />{t("Read by")} {m.read_by.length}{people ? `: ${m.read_by.map((u) => people[u] || "?").join(", ")}` : ""}</p>
+                <p className="flex items-center gap-1 text-[10px] text-muted-foreground" data-testid={`message-read-${m.id}`}><CheckCheck className="h-3 w-3" />{t("Read by")} {m.read_by.length}{people ? `: ${m.read_by.map((u) => people[u] || t("former member")).join(", ")}` : ""}</p>
               </li>
             ))}
             <li ref={endRef} />

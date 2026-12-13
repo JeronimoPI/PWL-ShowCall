@@ -59,6 +59,16 @@ PWL designers/programmers (LX, video, audio, SFX, motion, deco), stage managers/
 - CI: desktop-build.yml → windows-latest, macos-15 (arm64), macos-15-intel (x64), per-arch dist:mac:arm64 / dist:mac:x64, runner-arch check, block-style YAML (old flow maps with ${{ }} were invalid YAML), actionlint ok.
 - Tests: baseline 79/1 skipped → preview 94 passed/1 skipped; SQLite source host 80 passed; ssm-host binary 80 passed; desktop 4; dev/packaged/LAN smokes ok; testing agent iteration_6 (~93%, fixes) → iteration_7 100% of retests.
 
+## Gate 5 "Advanced" (2026-12-13) — F14 F20 F23, acceptance T14 T20 T23
+- User choices: own AI keys per production + local Ollama (no Emergent key in the app); PTT working on the LAN; FR/DE generated with ChatGPT (gpt-5.2 via the Emergent key at dev time only, scripts/translate_ui.py).
+- backend/ai.py (ADR-0014): opt-in (ERR_0x1050), consent for cloud (0x1051), paused during show (0x1052), write-only keys (never exported/packaged), single egress call_provider (OpenAI chat completions, Anthropic messages x-api-key, Gemini generateContent, Ollama /api/chat; Ollama IP loopback/LAN only), semaphore 1, minimal prompt, cache per version (sha256), usage/cost ledger + budget, kinds detect_marks/categorize/summarize/suggest_tasks/conflicts/translate, allowlisted payloads, accept via normal create_mark/patch_mark/create_task (APPLY hook in server.py), duplicate status for already-accepted, no import of live modules.
+- backend/intercom.py (ADR-0015): channels group/discipline/private/announce with rights, messages (priority, mark/section/task link), read receipts, unread/urgent counts, DND prefs, PTT signalling in memory (join/leave/talk/stop/offer/answer/ice, listen-only without post right), owner switch /intercom/state (ERR_0x1057); sample channels Algemeen + Omroep seeded.
+- backend/branding.py (ADR-0016): branding (preset pwl/contrast/stage/paper, accent, export header, default lang, terminology[lang][key]), logo PNG/JPEG/WebP ≤2 MB magic-checked (no SVG), /me/prefs lang; marks.translations; export ?lang= (titles + CSV/XLSX headers via exporters.COL_LABELS).
+- SQLite schema v5; errors ERR_0x1050–0x1057 (0x1055 = 424 and 0x1057 = 409 because the ingress replaces 502/503 bodies).
+- Frontend: /p/:pid/ai, /p/:pid/intercom, /p/:pid/brand pages; TopBar icon nav + View menu (display mode, zoom, font, panels); useBranding hook (terms in useT, preset/accent CSS vars, logo); Inspector translations; ExportDialog lang; mobile Chat tab (6 tabs, PTT collapsed); i18n_adv.js + i18n_fr.json/i18n_de.json (962 strings) + scripts/dump-i18n.mjs + check-i18n.mjs.
+- Test stand-in: scripts/fake_ollama.py (deterministic, NOT a model) on 127.0.0.1:11434 for UI tests.
+- Tests: baseline 94/1 skipped → preview 106 passed/1 skipped; SQLite source 92; ssm-host binary 92; desktop 4; smokes ok; testing agent iteration_8 (~88%) → iteration_9 (11/13) → TopBar + mobile PTT fixed and measured.
+
 ## Known blockers (historic)
 - B-01: desktop installer needs local store (SQLite port) — preview uses MongoDB.
 - B-02: OCR engine not bundled.
@@ -67,7 +77,8 @@ PWL designers/programmers (LX, video, audio, SFX, motion, deco), stage managers/
 ## Backlog
 - P0: SQLite store for desktop (B-01), bundle Tesseract OCR (B-02), run installer pipeline.
 - P1: anchor inline annotations to blocks; PDF text-layer selection → text anchors; script/device templates; keychain wiring in UI.
-- P0 (await PWL approval for gate 5): AI opt-in, intercom (WebRTC), FR/DE, notifications (F14/F20 etc. per spec 04).
+- P0 (await PWL approval for gate 6): failover/split-brain (F16), installers/updates (F22) per spec 04.
+- P1 (gate 5 follow-ups): run real OpenAI/Claude/Gemini with PWL keys; manual two-device PTT test on the LAN TLS host; OS keychain for AI keys; native review of FR/DE; side-by-side translated scripts; semantic search/AI OCR; online TURN; Stream Deck; chat file attachments.
 - P1 (gate 4 follow-ups): hardware validation per protocol on site (OSC/UDP/TCP/HTTP), MIDI/MSC, Art-Net/sACN, LTC/MTC, RS-232, WebSocket, Companion; inbound triggers; keyboard GO shortcut + second-monitor caller view; show-report PDF.
 - P1 (gate 3 follow-ups): bulk edit of group members, deadline notifications (gate 5).
 - P0 (carried): run the GitHub Actions matrix (windows-latest, macos-15, macos-15-intel) once the repo is pushed.

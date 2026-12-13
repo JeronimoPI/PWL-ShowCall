@@ -1,5 +1,29 @@
 # Test plan & actual results
 
+## Gate 5 — Advanced (2026-12-13)
+
+### Baseline before changes (gate-4 code)
+| Suite | Result |
+|-------|--------|
+| Backend suite, preview (MongoDB) | **94 passed, 1 skipped** |
+| Desktop unit | **4 passed** |
+
+### Results after implementation
+| Suite | Host / runtime | Result |
+|-------|----------------|--------|
+| Full backend suite (gates 1–5, incl. `test_advanced.py`, schema v5) | preview (MongoDB) | **106 passed, 1 skipped** |
+| Gate 1–5 acceptance + API (`test_acceptance`, `test_collab`, `test_production`, `test_live`, `test_advanced`, `test_ssm_api`) | desktop SQLite host from source | **92 passed** |
+| Same suites | PyInstaller `ssm-host` binary (59.8 MB, linux arm64) | **92 passed** |
+| Desktop unit; dev / packaged / packaged-LAN Electron offline smoke | Linux arm64 | **4 passed; ok / ok / ok** (`pills 11, blocked [], ipcRejected, nodeIsolated`) |
+| i18n check (`node frontend/scripts/check-i18n.mjs`) | Node 24 | **962 strings, 0 problems** (no missing FR/DE, placeholders and ERR codes kept) |
+| Lint (`ruff --isolated --select E,F,W --line-length 200`) | — | 2 findings, both pre-existing gate-1 lambdas |
+| Frontend E2E | testing agent iteration_8 | about 88 %. Every T14/T20/T23 flow passed. Found: TopBar overflow (HIGH); key save jumping back to Ollama, paper preset doing nothing (MEDIUM); several LOW/design items |
+| Frontend retest | testing agent iteration_9 | 11 of 13 retests pass. TopBar was still too wide, and the mobile PTT summary sat under the nav. Both fixed afterwards: View menu, labels only ≥ 2200 px, mobile height. Verified by measuring the header at 1280/1440/1920 px in NL/FR/DE: scrollWidth equals clientWidth everywhere |
+| Real cloud AI providers (OpenAI/Anthropic/Gemini) | — | **not run** (needs PWL's own keys). Ollama path tested against an HTTP stand-in that implements Ollama's `/api/chat`, not against a real Ollama |
+| Two-device push-to-talk audio | — | **not automated** (signalling, rights and the outage are tested; real audio between two devices needs a manual LAN test) |
+
+New fixtures/tests: `backend/tests/test_advanced.py` (12 tests incl. a local Ollama-compatible provider that counts requests), `frontend/scripts/check-i18n.mjs`, `scripts/fake_ollama.py`. Evidence: `docs/evidence/g5-ai.jpeg`, `g5-intercom.jpeg`, `g5-brand-de.jpeg`, `g5-topbar-de-1280.jpeg`.
+
 ## Gate 4 — Live (2026-12-12)
 
 ### Baseline before changes (gate-3 code)
@@ -84,4 +108,4 @@ New fixtures/tests: `backend/tests/test_production.py` (12 tests; it cleans up i
 | Frontend E2E iteration_2 | 12/15; 3 bugs fixed and re-verified |
 
 ## Acceptance mapping
-See `docs/traceability.md`. Gate 1: T01 T02 T06 T09 T10 T11 T17 T19, plus basics of T21/T22/T23. Gate 2: T03 T04 T05 T15 T21. Gate 3: T12 T13 T18. Gate 4: T07 T08.
+See `docs/traceability.md`. Gate 1: T01 T02 T06 T09 T10 T11 T17 T19, plus basics of T21/T22/T23. Gate 2: T03 T04 T05 T15 T21. Gate 3: T12 T13 T18. Gate 4: T07 T08. Gate 5: T14 T20 T23.

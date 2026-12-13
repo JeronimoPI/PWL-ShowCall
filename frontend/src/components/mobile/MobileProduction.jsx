@@ -69,5 +69,5 @@ export default function MobileProduction() {
 function MobileChat({ pid, t }) {
   const [tick, setTick] = useState(0);
   useEffect(() => { const i = setInterval(() => setTick((x) => x + 1), 3000); return () => clearInterval(i); }, []);
-  return <div className="flex h-[calc(100vh-120px)] flex-col"><Chat client={mhttp} pid={pid} cats={[]} marks={[]} t={t} err={() => {}} tick={tick} compact /></div>;
+  return <div className="flex h-[calc(100dvh-160px)] flex-col"><Chat client={mhttp} pid={pid} cats={[]} marks={[]} t={t} err={() => {}} tick={tick} compact /></div>;
 }

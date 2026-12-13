@@ -314,7 +314,7 @@ async def ai_run(pid: str, body: RunIn):
     for x in parse_suggestions(txt):
         payload, problem = validate(body.kind, x, ctx, body.lang)
         sig = hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest() if payload else None
-        dup = sig in done  # a cached/repeated run never offers an already-accepted change again
+        dup = bool(sig) and sig in done  # a cached/repeated run never offers an already-accepted change again
         sugs.append({"id": new_id(), "production_id": pid, "run_id": rid, "kind": body.kind, "sig": sig,
                      "status": "invalid" if not payload else "duplicate" if dup else "pending", "payload": payload,
                      "problem": "already accepted earlier" if dup else problem, "raw": json.dumps(x, ensure_ascii=False)[:600], "at": now()})

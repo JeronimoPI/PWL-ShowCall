@@ -1,0 +1,41 @@
+{
+  "summary": "I retested the iteration_8 fixes on the frontend, on sample production c157581b, at 1280/1440/1920 desktop and 400x820 mobile. FIXED: (1) Key save with OpenAI chosen but not saved now stays on OpenAI, shows '•••• 1234' and a Remove button. Removing the key and setting Ollama 127.0.0.1:11434 works, and the API shows keys:{}. (2) The paper preset in dark theme now goes light (bg 40 33% 96%, body rgb(248,246,241)). Stage, contrast and PWL presets still work. (3) BrandPage keeps an unsaved preset and terminology edit when a logo is uploaded or deleted. (4) Read receipts show real names ('Gelezen door 2: Eigenaar, TEST_Lichttech'), both live and after reload. (5) A repeated detect_marks run gives 'uit cache · 0/0 tokens'. The already-accepted item shows 'AL AANVAARD' with no accept button, and the Mark count stayed at 12 (no duplicate). Accepting shows the toast 'Aanvaard'. (6) During a running SHOW session the pill says 'AI AAN · OLLAMA · GEPAUZEERD (VOORSTELLING)', ai-run-btn is disabled and ai-off-hint says 'AI is gepauzeerd tijdens een voorstelling'. The session was ended afterwards. (7) The DE start panel shows PROBE / VORSTELLUNG / ÜBUNG. The provider label is localised in NL, FR and DE. (8) Mobile chat renders ptt-collapsed closed, and the message list is 480px tall. Regression: Ollama detect → accept created a Mark, an intercom send worked, and switching FR → NL worked. NOT FIXED (HIGH): the TopBar still overflows inside the header at every width in NL, FR and DE. There is no page-level overflow, but controls are cut off at the right edge and can only be reached by scrolling the header sideways, with no visible scrollbar. NEW, fixed by me: an invalid AI suggestion showed the reason 'eerder al aanvaard'. NEW, not fixed: on mobile the collapsed 'Push-to-talk' summary is hidden behind the bottom tab bar.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/productions/{pid}/ai/runs (ai.py:317)", "issue": "FIXED by tester. dup = sig in done was True for invalid suggestions: sig is None, and 'done' contains None from older accepted suggestions that have no sig. Invalid items then got problem 'already accepted earlier' instead of e.g. 'quote not found in that block'. Changed to dup = bool(sig) and sig in done, and checked through the API."},
+      {"endpoint": "POST /api/channels/{cid}/messages", "issue": "Still open from iteration_8: owner messages have author 'local', while receipts say 'Eigenaar'."},
+      {"endpoint": "intercom", "issue": "There is no delete route for messages, so TEST messages stay in Algemeen."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "TopBar (components/ws/TopBar.jsx)", "issue": "Overflow is NOT fixed. Header scrollWidth vs viewport: no logo NL 1280: 1740>1280 (versions/plan/intercom/ai/brand/live/collab/production-dialog/settings/offline cut off); NL 1440: 1740 (ai…offline cut off); NL 1920: 2078 (collab, production-dialog, settings, offline cut off); FR 1920: 2105; DE 1920: 2070. With a logo, live-btn is also cut off at 1920 in all three languages (NL 2180). The scrollbar takes 0px (offsetHeight-clientHeight=1, border only), so mouse users without a trackpad or shift-wheel can't see or reach these controls. Root cause: about 36 shrink-0 children plus gaps need about 1740px even when icon-only, and the 2xl labels add about 340px. Fix: move the panel toggles, swap, popout, fullscreen, zoom and font controls into a 'View' or '⋯' dropdown, OR show labels only at min-[2200px]. The production name is only 60px ('De Lich…'). Give it flex-1 min-w-0 in place of the flex-1 spacer. Passed: no document-level overflow, the Inline/Original toggle does not wrap in FR (32px), and the nav links have aria-label and title.", "selector": "[data-testid='top-bar']", "priority": "HIGH"},
+      {"component": "Mobile chat (components/mobile/MobileProduction.jsx MobileChat)", "issue": "The wrapper is h-[calc(100vh-120px)] and starts at y≈80, so it ends at about 780px. The fixed bottom nav starts at 755px. The 'Push-to-talk' summary (748-780) sits behind the nav: elementFromPoint gives mobile-mode-script, so a tap opens the Script tab. Users have to scroll the page to find it. Fix: subtract the header and nav height (about 100dvh-150px), or use flex-1 min-h-0 in main with pb for the nav.", "selector": "[data-testid='ptt-collapsed'] summary", "priority": "MEDIUM"},
+      {"component": "Intercom read receipts", "issue": "Members who have been removed show as '?' (e.g. 'Gelezen door 3: ?, Eigenaar, …'). Use a fallback such as t('Former member') or the message author name.", "selector": "[data-testid^='message-read-']", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Mobile header", "issues": ["The 'Gesynchroniseerd 10:00:18 AM' time uses a 12h AM/PM format, while the rest of the app uses dd-MM-yyyy HH:mm 24h."]},
+      {"screen": "Paper preset", "issues": ["The accent swatch still shows the default #00d4ff instead of the preset primary. The sonner toast stays dark on the light page."]},
+      {"screen": "AI pill while paused", "issues": ["It stays green or emerald while paused; gold would signal the paused state better."]}
+    ]
+  },
+  "test_report_links": ["/app/tests/setup_test_member.py"],
+  "action_items": [
+    "HIGH: really fix the TopBar width. At 1280-1920 (NL/FR/DE, with or without logo) all controls must fit without horizontal scrolling: use an overflow '⋯' menu for the view and panel controls, raise the label breakpoint, and let the production name flex.",
+    "MEDIUM: MobileChat height must account for the fixed bottom nav, so the collapsed Push-to-talk summary is not covered.",
+    "LOW: show a fallback name for removed members in receipts; owner author 'local' vs 'Eigenaar'; mobile 24h time format."
+  ],
+  "critical_code_review_comments": [
+    "ai.py: the duplicate check must ignore None signatures (fixed). Also consider backfilling sig on legacy accepted suggestions.",
+    "BrandPage: clearing a term leaves terminology {nl:{}}. Strip empty values and empty languages before PUT.",
+    "TopBar: '[&>*]:shrink-0' together with overflow-x-auto hides the problem instead of fixing the layout."
+  ],
+  "updated_files": ["/app/backend/ai.py (line 317 duplicate check)", "/app/tests/setup_test_member.py"],
+  "success_rate": {"backend": "n/a (frontend only; 1 backend bug fixed)", "frontend": "about 85% (11 of 13 retest items pass; TopBar overflow fails, and a new mobile PTT summary issue was found)"},
+  "seed_data_creation": "I created TEST_Lichttech (editor_lx) plus pairings and deleted both the member and the user afterwards. I created the AI-accepted Mark LX 001.1 'Licht: (Het doek' and deleted it, so marks are back to 11. I started the show session TEST_AI_pause_show and ended it. The message 'TEST_bericht leesbevestiging' in Algemeen can't be deleted because there is no route. AI runs and usage entries were added. Final state: AI off, provider ollama 127.0.0.1:11434, keys {}; branding pwl, no accent or logo, terminology {}; UI language NL; all sessions ended.",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Fixed and verified: AI key save, paper preset, BrandPage edits kept on logo change, receipt names, AI duplicate status, show pause pill, DE modes, localised provider label, mobile ptt-collapsed. Still to retest: TopBar width (measure header scrollWidth against clientWidth, not document overflow) and the mobile PTT summary position against mobile-mode-nav. Pairing codes are single use, so create a new code per browser run. The settings localStorage key is 'pwl.ssm.settings'."
+}
