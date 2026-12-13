@@ -1,0 +1,19 @@
+{
+  "summary": "Retest of iteration_10 workflow defects. Both fixed. (1) .github/workflows/desktop-build.yml no longer has cache: yarn / yarn.lock cache-dependency-path; only setup-python cache: pip keyed on backend/requirements-*.txt, which resolves to requirements-dev.txt + requirements-host.txt, both tracked in git (git ls-files). (2) desktop/package.json test = `node --test test/desktop.test.js` (no glob); `cd /app/desktop && yarn test` -> 4 pass / 0 fail. actionlint rc=0. Offline host run `env -i PATH=/usr/bin:/bin HOME=/tmp /tmp/cv/bin/python /app/scripts/ci_host_tests.py` rc=0, 114 passed (includes test_standalone_build.py). Real GitHub runners not executed.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "git_tracking_info": {
+    "tracked": ["backend/release_keys.json", "backend/requirements-host.txt", "backend/requirements-dev.txt", "scripts/ci_host_tests.py", "backend/tests/test_standalone_build.py", ".github/workflows/desktop-build.yml", "desktop/package.json"],
+    "untracked": ["frontend/yarn.lock", "desktop/yarn.lock"],
+    "note": "Lockfiles are untracked but NOT gitignored, so the platform should commit them. If they stay uncommitted, `yarn install --frozen-lockfile` (yarn 1.22) does not fail on a missing lockfile; it just resolves fresh versions, so the build still works but is not pinned. Info only."
+  },
+  "test_report_links": ["/app/scripts/ci_host_tests.py", "/app/backend/tests/test_standalone_build.py", "/tmp/ci11.log"],
+  "action_items": ["None blocking. Optional: make sure frontend/yarn.lock and desktop/yarn.lock reach GitHub so --frozen-lockfile actually pins dependencies."],
+  "critical_code_review_comments": ["The workflow is fine. The only remaining reproducibility gap is the uncommitted yarn lockfiles (info)."],
+  "updated_files": [],
+  "success_rate": {"backend": "100%", "frontend": "skipped"},
+  "seed_data_creation": "none (ci_host_tests uses temp SQLite DATA_DIR)",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Iterations 10-11 covered the standalone build: clean venv, 3-platform wheel downloads, frozen binary, frontend standalone build, actionlint, desktop tests 4/4, and the offline host suite (114 passed). Real GitHub Actions runs are still unverified."
+}

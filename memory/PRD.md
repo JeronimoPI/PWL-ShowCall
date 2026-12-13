@@ -85,3 +85,13 @@ PWL designers/programmers (LX, video, audio, SFX, motion, deco), stage managers/
 - P0 (carried): field test T15 on PWL iPad/Android on an isolated LAN; decide R-06 (Python host vs Node/TS).
 - P1: at-rest encryption + key recovery (SQLCipher), 2FA for online admin, export watermarks, annotation geometry transfer on version release.
 - P2: gates 3–6 (timeline/tasks/groups/checklists, showcalling + adapters, AI/intercom/i18n, failover/signed releases).
+
+## Dec 2026 — Critical build fix: standalone CI (no Emergent deps)
+- Root cause: CI installed backend/requirements.txt (dev-pod pip freeze) incl. emergentintegrations==0.2.2 (private index) + litellm from Emergent URL.
+- Added backend/requirements-host.txt (runtime, public PyPI) + requirements-dev.txt; Python 3.11 on all runners; cryptography 48.0.1 (last with macOS x86_64 wheels).
+- emergentintegrations/litellm removed from requirements.txt; scripts/translate_ui.py now uses public OpenAI API (OPENAI_API_KEY).
+- @emergentbase/* moved to optionalDependencies, CI uses --ignore-optional and asserts not in bundle.
+- PyInstaller: reliability/plugin_runner hidden imports + release_keys.json data (frozen host previously crashed).
+- Tests path-independent (tests/_paths.py); scripts/ci_host_tests.py runs all 114 host tests offline on SQLite; Windows-safe desktop test script; plugin_runner rlimits guarded on Windows.
+- Verified: clean venv install, pip check, 3-platform wheel downloads, Linux build+packaged smoke, testing agent iteration_10/11 pass. Real GitHub runners NOT executed yet.
+- Phase 6 (Reliability) still in progress — reliability backend/tests exist and pass; docs/report pending.
