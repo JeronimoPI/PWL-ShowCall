@@ -3,6 +3,7 @@
 from tests._paths import ROOT
 import base64
 import json
+import random
 import shutil
 import sqlite3
 import time
@@ -201,21 +202,23 @@ def test_load_concurrent_live_actions_and_chat(tmp_path):
         mids = [x["mark_id"] for x in s["marks"]]
         ch = n.get(f"/productions/{pid}/channels").json()[0]["id"]
         jobs = [("act", m) for m in mids] + [("dup", mids[0])] * 20 + [("chat", i) for i in range(150)]
-        dup_op = f"op-{uuid.uuid4().hex}"
+        random.shuffle(jobs)  # thread scheduling order is not guaranteed (it differs on Windows): test must not depend on it
+        dup_op = f"op-{uuid.uuid4().hex}"  # the first mark's standby and its 20 duplicates are ONE operation
 
         def one(j):
             t0 = time.monotonic()
             if j[0] == "chat":
                 r = n.post(f"/channels/{ch}/messages", json={"text": f"m{j[1]}"})
             else:
-                op = dup_op if j[0] == "dup" else f"op-{uuid.uuid4().hex}"
+                op = dup_op if j[1] == mids[0] else f"op-{uuid.uuid4().hex}"
                 r = n.post(f"/sessions/{s['id']}/actions", json={"operation_id": op, "action": "standby", "mark_ids": [j[1]]})
             return r.status_code, time.monotonic() - t0
         with ThreadPoolExecutor(32) as ex:
             res = list(ex.map(one, jobs))
         lat = sorted(x[1] for x in res)
         p95 = lat[int(len(lat) * 0.95)]
-        assert all(c == 200 for c, _ in res[:len(mids)] + res[-150:])
+        bad = [(j, c) for j, (c, _) in zip(jobs, res) if c != 200]
+        assert not bad, f"non-200 under load: {bad[:10]}"  # duplicates are replayed (200), never re-applied
         evs = n.get(f"/sessions/{s['id']}/events").json()
         seqs = [e["seq"] for e in evs]
         assert seqs == sorted(set(seqs)) and len([e for e in evs if e["action"] == "standby"]) == len(mids)  # duplicates never re-applied
