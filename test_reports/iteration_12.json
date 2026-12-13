@@ -1,0 +1,31 @@
+{
+  "summary": "Gate-6 retest: reliability page (pre-show diagnostics, sign-off PDF NL/EN, backups, standby panel render-only, safe updates), help/manual page (NL/EN, 16 chapters, TOC, images, PDFs), library help button, i18n EN/FR/DE, top-bar regression. Backend: test_signoff.py + test_reliability.py 14/14 passed, new tests/test_iter12_reliability_ui_api.py 9/9 passed (seed production sign-off PDF 1 page, title/signature/SHA-ref == X-SSM-Diagnostics-Ref, header exposed via CORS, lang=xx -> 422 ERR_0x1005, manual PDFs + all 10 images served 200, invalid update signature -> ERR_0x1063, version 0.6.0). Frontend: every requested flow works. reliability-btn -> /p/<pid>/reliability and help-btn -> /help. Diagnostics verdict 'KLAAR VOOR DE VOORSTELLING' with 10 translated rows and OK/LET OP pills. Sign-off download works in NL and EN (preshow-signoff-De-Lichtjesparade-2026-12-13.pdf, 1 page, the language toggle changes the PDF language) and shows a toast. backup-create shows the 'Back-up geschreven' toast and adds the row; verify shows 'Back-up intact'; re-running diagnostics turns the backup check to OK. cluster-role PRIMAIR, Epoch 1, 'Autoriteit: deze host'. update-stage disabled until both fields are filled; after the confirm dialog the toast reads 'ERR_0x1063 · Handtekening ongeldig of niet vertrouwd'; plugins-empty shown. Help page: NL by default, 16 chapters in the right order, TOC scrolls, EN switch works, PDF link switches to manual-en.pdf, back button works. EN/FR/DE show no raw i18n keys. Two minor issues: the FR top bar overflows at 1280px, and the diagnostics detail column stays in English.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Workspace top bar, FR, 1280px", "issues": ["Header scrollWidth is 1319 against a 1280 viewport. The right-hand status pill ('EN DIRECT') is clipped. EN, DE and NL fit (1280/1280). The longer FR labels ('ÉCHANTILLON', 'En ligne', 'EN DIRECT') push it over."]},
+      {"screen": "Reliability > Pre-show check (non-EN UI)", "issues": ["The diagnostics detail column (c.detail) shows raw English backend text: 'no backup yet', '6.2 GB free', 'not blocked', 'no show running', '4 unknown deliveries to verify', 'read 0.8 ms'. The PDF translates these (signoff.NL_DETAIL) but the UI does not, so a Dutch UI shows mixed languages."]},
+      {"screen": "Help page, below lg (tablet/mobile)", "issues": ["The TOC is hidden (hidden lg:block) and there is no replacement, so mobile and tablet users have no chapter navigation (info)."]},
+      {"screen": "Help page with UI language FR/DE", "issues": ["The manual defaults to NL when the UI language is fr/de; EN would be the better default (info)."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_iter12_reliability_ui_api.py", "/app/backend/tests/test_signoff.py", "/app/test_reports/pytest/iter12_ui_api.xml", "/app/test_reports/pytest/iter12.xml"],
+  "action_items": [
+    "Fix the FR top-bar overflow at 1280px: shorten or hide the status pill text, or let the title truncate earlier.",
+    "Translate the diagnostics detail strings in Diagnostics.jsx, or have the backend return a detail key plus params, so the NL/FR/DE UI is not mixed with English.",
+    "Optional: add a compact chapter selector on the help page below lg, and default the manual to EN for fr/de users."
+  ],
+  "critical_code_review_comments": [
+    "signoff.py _detail() uses plain substring replace ('read'->'lezen', 'version'->'versie'). Order matters and it can hit other words. Fine for the current fixed strings, but brittle. A key+params model would also fix the UI translation issue.",
+    "build_pdf puts prod['name'] and export_header into reportlab Paragraph markup without escaping. A production name containing '&' or '<' can break PDF generation (500). Escape them with xml.sax.saxutils.escape.",
+    "There is no endpoint to delete a backup, so test or obsolete backups pile up in DATA_DIR."
+  ],
+  "updated_files": ["/app/backend/tests/test_iter12_reliability_ui_api.py"],
+  "success_rate": {"backend": "100% (23/23)", "frontend": "100% of requested flows; 2 minor design issues"},
+  "seed_data_creation": "Side effects on the seeded production 'De Lichtjesparade' (c157581b-…): one backup was created, as the review request asked (backup ca779602-fb61-43d4-9bb0-74048f8cb47d, 7 KB). It could not be removed because the API has no backup-delete endpoint. Audit entries were added for the sign-off exports. The invalid update stage was rejected before any backups were made. The cluster was not touched (no standby or takeover).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Seed production pid c157581b-f1d4-46de-b8e6-e40999a80719. Open it via [data-testid=open-production-<pid>]; clicking the card text is intercepted by the overlay button. Language is in localStorage 'pwl.ssm.settings'.lang. Do not click cluster-save-standby or takeover on the preview. tests/test_iter12_reliability_ui_api.py works on the seed production; its sign-off tests add audit entries."
+}

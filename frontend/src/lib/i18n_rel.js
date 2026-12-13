@@ -30,6 +30,7 @@ export const NL_REL = {
   "Update staged": "Update klaargezet", "Staged update removed": "Klaargezette update verwijderd", "after restart": "na herstart",
   "Plugins (isolated)": "Plug-ins (geïsoleerd)", "No plugins installed.": "Geen plug-ins geïnstalleerd.", "signed": "ondertekend", "not signed — blocked": "niet ondertekend — geblokkeerd",
   "Help": "Help",
+  "no backup yet": "nog geen back-up", "CORRUPT or missing": "BESCHADIGD of ontbrekend", "unknown deliveries to verify": "onbekende leveringen te controleren", "GB free": "GB vrij", "global output block ON": "globale outputblokkade AAN", "not blocked": "niet geblokkeerd", "no show running": "geen voorstelling bezig", "show running": "voorstelling bezig", "applies on next restart": "actief na volgende herstart", "staged": "klaargezet", "version": "versie", "last sync": "laatste sync", "primary, epoch": "primair, epoch", "read": "lezen",
   "Cluster role change not allowed": "Wijziging van clusterrol niet toegestaan", "Takeover refused": "Overname geweigerd", "Primary not reachable for replication": "Primaire host niet bereikbaar voor replicatie",
   "Signature invalid or untrusted": "Handtekening ongeldig of niet vertrouwd", "Update not compatible with this data version": "Update niet compatibel met deze dataversie",
   "No updates or restarts while a show session runs": "Geen updates of herstarts tijdens een lopende voorstelling", "Plugin failed (isolated)": "Plug-in mislukt (geïsoleerd)",

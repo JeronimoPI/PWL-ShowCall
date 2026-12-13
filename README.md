@@ -1,8 +1,8 @@
-# PWL Show Script Manager — gate 5 "Advanced" review build
+# PWL Show Script Manager — gate 6 "Reliability" review build
 
 Offline-first desktop tool by Painting with Light (PWL) to import show scripts, place cue **Marks**, annotate, number, import cue lists and export production documents. Source files are never modified; Marks and annotations are stored separately and anchored (block + offsets + quote/prefix/suffix, or page + normalised x/y).
 
-Status: **gate 5 review build (gates 1–4 accepted) — do not advance to gate 6 without PWL approval.** Requirement status: `docs/traceability.md`. Specs: `docs/spec/01–04.md`.
+Status: **gate 6 review build (gates 1–5 delivered) — no further phase without PWL approval.** New users: in-app Help (`?` icon, `/help`) or `docs/manual/manual-nl.pdf` / `manual-en.pdf`. Requirement status: `docs/traceability.md`. Specs: `docs/spec/01–04.md`.
 
 ## Layout
 ```
@@ -55,6 +55,14 @@ npx electron-builder --linux dir -c.electronDist=node_modules/electron/dist   # 
 # all of 3–6 (Linux) in one go, evidence → docs/evidence/g2-*.json
 Xvfb :99 & scripts/build-and-smoke.sh
 ```
+
+## Reliability (gate 6)
+- **Pre-show check** (workspace → shield icon, `/p/<id>/reliability`): *Run diagnostics* → storage, disk, latest backup (re-hashed), output authority, replication, unknown deliveries, devices, show lock, output block, staged update, clock. **Sign-off sheet (PDF)** NL/EN: one A4 page with the results, manual checks, remarks, signature/time boxes and a SHA-256 reference of the run — print and sign by hand. API: `GET /api/productions/<id>/diagnostics/signoff.pdf?lang=nl|en`.
+- **Backups:** full `.ssm` package + SHA-256 in `<data>/backups/<production>/`; verify; restore = new production. Copy the `.ssm` files to an external disk for off-site backup.
+- **Standby host (manual takeover only):** on both hosts enter the other host's address and the same cluster secret; primary = *Save as primary*, spare = *Make this host standby*; *Sync now* pulls checksummed snapshots. If the primary fails: *Take over* → confirm (tick "really down" only when it cannot be fenced). The new leader starts disarmed; a network split never yields two output hosts.
+- **Signed updates:** `python scripts/release_sign.py keygen pwl.key` (keep private, put the printed public key in `backend/release_keys.json`), `manifest desktop/dist <version> stable`, `sign pwl.key desktop/dist/manifest.json`. In CI set the repository secret `RELEASE_SIGNING_KEY` (private key hex). Hosts refuse unsigned/foreign manifests, never stage during a show, back up every production first and activate only after a manual restart (*Roll back* before restarting). `tests/fixtures/dev_release_key.hex` is a **dev test key only**.
+- **Plugins:** `<data>/plugins/<name>/{manifest.json,plugin.py}`, signed with `release_sign.py plugin`; run in a separate process without network, 5 s timeout.
+- **Manual:** edit `frontend/src/lib/manual.json` (NL+EN, same chapters), then `python scripts/build_manual.py` (PDFs → `docs/manual/` and `frontend/public/manual/`).
 
 ## AI, intercom, language & branding (gate 5)
 - **AI** (workspace → AI icon, `/p/<id>/ai`). Off by default.

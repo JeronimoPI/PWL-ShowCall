@@ -5,6 +5,9 @@ import { Button } from "@/components/ui/button";
 import { http, notifyError, downloadBlob } from "@/lib/api";
 import { useSettings } from "@/lib/settings";
 
+// Host detail text is English (stable); known fragments are translated for display, numbers and dates stay as they are.
+const FRAG = ["no backup yet", "CORRUPT or missing", "verified", "unknown deliveries to verify", "GB free", "enabled", "global output block ON", "not blocked",
+  "no show running", "show running", "applies on next restart", "staged", "version", "last sync", "never", "primary, epoch", "read"];
 const TONE = { ok: "border-emerald-500/50 text-emerald-500", warn: "border-[hsl(var(--gold))] text-[hsl(var(--gold))]", fail: "border-red-500 text-red-500" };
 
 // Pre-show diagnostics (F16) + printable stage-manager sign-off sheet (PDF, NL/EN), signed by hand.
@@ -12,7 +15,8 @@ export function Diagnostics({ pid, t }) {
   const { lang } = useSettings();
   const [d, setD] = useState(null);
   const [busy, setBusy] = useState(false);
-  const [sheetLang, setSheetLang] = useState(lang === "en" ? "en" : "nl");
+  const [sheetLang, setSheetLang] = useState(lang === "nl" ? "nl" : "en");
+  const detail = (x) => FRAG.reduce((acc, f) => acc.replace(f, t(f)), x);
   const run = () => { setBusy(true); http.get(`/productions/${pid}/diagnostics`).then((r) => setD(r.data)).catch((e) => notifyError(e, t)).finally(() => setBusy(false)); };
   const sheet = () => downloadBlob(`/productions/${pid}/diagnostics/signoff.pdf`, { lang: sheetLang }, "preshow-signoff.pdf")
     .then(() => toast.success(t("Sign-off sheet downloaded — print and sign it"))).catch((e) => notifyError(e, t));
@@ -35,7 +39,7 @@ export function Diagnostics({ pid, t }) {
               <div key={c.key} className="flex items-center gap-3 px-3 py-2 text-sm" data-testid={`diag-check-${c.key}`}>
                 <span className={`w-20 shrink-0 rounded border px-1.5 py-0.5 text-center font-mono text-[10px] uppercase ${TONE[c.status]}`}>{t(`diag.status.${c.status}`)}</span>
                 <span className="w-56 shrink-0">{t(`diag.${c.key}`)}</span>
-                <span className="min-w-0 flex-1 truncate font-mono text-xs text-muted-foreground">{c.detail}</span>
+                <span className="min-w-0 flex-1 truncate font-mono text-xs text-muted-foreground">{detail(c.detail)}</span>
               </div>))}
           </div>
           <p className="font-mono text-[11px] text-muted-foreground">{new Date(d.at).toLocaleString()} · {d.node_id.slice(0, 12)}</p>

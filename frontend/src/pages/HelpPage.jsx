@@ -12,7 +12,7 @@ export default function HelpPage() {
   const t = useT();
   const nav = useNavigate();
   const { lang } = useSettings();
-  const [ml, setMl] = useState(lang === "en" ? "en" : "nl");
+  const [ml, setMl] = useState(lang === "nl" ? "nl" : "en");
   const m = MANUAL[ml];
   return (
     <div className="min-h-screen bg-background text-foreground" data-testid="help-page">
@@ -27,6 +27,9 @@ export default function HelpPage() {
         <nav className="hidden lg:block" data-testid="help-toc"><ol className="sticky top-20 space-y-1 text-sm">{m.chapters.map((c, i) => (
           <li key={c.id}><a href={`#${c.id}`} onClick={(e) => { e.preventDefault(); document.getElementById(c.id)?.scrollIntoView({ behavior: "smooth" }); }} className="flex gap-2 text-muted-foreground hover:text-foreground" data-testid={`help-toc-${c.id}`}><span className="w-5 font-mono text-xs text-primary">{i + 1}</span>{c.title}</a></li>))}</ol></nav>
         <main className="max-w-3xl space-y-14">
+          <select aria-label="toc" onChange={(e) => document.getElementById(e.target.value)?.scrollIntoView({ behavior: "smooth" })} defaultValue="" data-testid="help-toc-select"
+            className="h-9 w-full rounded border bg-background px-2 text-sm lg:hidden">
+            <option value="" disabled>{m.title}</option>{m.chapters.map((c, i) => <option key={c.id} value={c.id}>{i + 1}. {c.title}</option>)}</select>
           <div><p className="text-muted-foreground" data-testid="help-subtitle">{m.subtitle}</p><p className="mt-4 leading-relaxed">{m.intro}</p></div>
           {m.chapters.map((c, i) => <Chapter key={c.id} c={c} n={i + 1} />)}
         </main>

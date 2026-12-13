@@ -1,5 +1,29 @@
 # Test plan & actual results
 
+## Gate 6 — Reliability (2026-12-13)
+
+### Baseline (gate-5 final regression)
+| Suite | Result |
+|-------|--------|
+| Backend suite, preview (MongoDB) | **106 passed, 1 skipped** |
+| Desktop unit | **4 passed** |
+
+### Results after implementation
+| Suite | Host / runtime | Result |
+|-------|----------------|--------|
+| Full backend suite (gates 1–6 incl. `test_reliability.py`, `test_signoff.py`, `test_standalone_build.py`, schema v6) | preview (MongoDB) | **124 passed, 1 skipped** |
+| All host suites via `scripts/ci_host_tests.py` (unit, SQLite store, cross-host, T16/T22 multi-process, acceptance gates 1–6, API) | clean Python 3.11 venv from public PyPI, `env -i` (no MongoDB, no Emergent keys), SQLite | **121 passed** |
+| Gate 1–6 acceptance + API + sign-off | PyInstaller `ssm-host` binary (41 MB, linux arm64), offline | **99 passed** |
+| Desktop unit; dev / packaged / packaged-LAN Electron offline smoke | Linux arm64, Xvfb | **4 passed; ok / ok / ok** |
+| i18n check | Node | **1044 strings, 0 problems** |
+| Wheel availability for every pinned host dependency | `pip download --only-binary` cp311 | **win_amd64 / macOS x86_64 / macOS arm64 all resolve** |
+| Workflow lint | actionlint | **ok** |
+| Frontend E2E (reliability page, sign-off PDF NL/EN, backups, standby panel, updates, help/manual NL/EN, i18n EN/FR/DE) | testing agent iteration_12 | **100 % of flows**; 2 minor design items (FR top bar 1280 px overflow, untranslated diagnostics details) fixed afterwards, retest iteration_13 |
+| Windows x64 / macOS x64 / macOS arm64 installers | GitHub Actions | **not run from here** — push and run `desktop-build` |
+| Two physical hosts on a venue LAN (takeover drill) | — | **not run** (automated with two real host processes on one machine) |
+
+New tests/fixtures: `backend/tests/test_reliability.py` (T16/T22 + load), `test_signoff.py`, `test_standalone_build.py`, `tests/fixtures/dev_release_key.hex` (DEV ONLY), `tests/fixtures/plugins/`. Evidence: `docs/evidence/g6-reliability.jpeg`, `g6-signoff.jpeg`, `g6-signoff-nl.pdf`, `g6-signoff-en.pdf`; manual `docs/manual/manual-{nl,en}.pdf`.
+
 ## Gate 5 — Advanced (2026-12-13)
 
 ### Baseline before changes (gate-4 code)
@@ -108,4 +132,4 @@ New fixtures/tests: `backend/tests/test_production.py` (12 tests; it cleans up i
 | Frontend E2E iteration_2 | 12/15; 3 bugs fixed and re-verified |
 
 ## Acceptance mapping
-See `docs/traceability.md`. Gate 1: T01 T02 T06 T09 T10 T11 T17 T19, plus basics of T21/T22/T23. Gate 2: T03 T04 T05 T15 T21. Gate 3: T12 T13 T18. Gate 4: T07 T08. Gate 5: T14 T20 T23.
+See `docs/traceability.md`. Gate 1: T01 T02 T06 T09 T10 T11 T17 T19, plus basics of T21/T22/T23. Gate 2: T03 T04 T05 T15 T21. Gate 3: T12 T13 T18. Gate 4: T07 T08. Gate 5: T14 T20 T23. Gate 6: T16 T22 + operational load.

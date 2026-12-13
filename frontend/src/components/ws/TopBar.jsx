@@ -39,7 +39,7 @@ export function TopBar() {
       {branding?.logoUrl && <img src={branding.logoUrl} alt="" data-testid="production-logo" className="h-7 max-w-[120px] object-contain" />}
       <div className="mx-2 h-6 w-px bg-border" />
       <button data-testid="production-settings-btn" onClick={() => setDlg("production")} className="min-w-[60px] max-w-[260px] flex-1 !shrink text-left truncate text-sm font-semibold hover:text-primary">{production?.name || "…"}</button>
-      {production?.sample && <span className="eyebrow hidden !text-[hsl(var(--gold))] xl:inline">{t("Sample")}</span>}
+      {production?.sample && <span className="eyebrow hidden !text-[hsl(var(--gold))] 2xl:inline">{t("Sample")}</span>}
       <div className="mx-2 h-6 w-px bg-border" />
       <IconBtn tip={`${t("Undo")} ${history.undoLabel ? "· " + history.undoLabel : ""} (${s.shortcuts.undo})`} testid="undo-btn" disabled={!history.canUndo} onClick={ws.doUndo}><Undo2 className="h-4 w-4" /></IconBtn>
       <IconBtn tip={`${t("Redo")} ${history.redoLabel ? "· " + history.redoLabel : ""} (${s.shortcuts.redo})`} testid="redo-btn" disabled={!history.canRedo} onClick={ws.doRedo}><Redo2 className="h-4 w-4" /></IconBtn>
@@ -96,7 +96,7 @@ export function TopBar() {
       <IconBtn tip={t("Settings")} testid="settings-btn" onClick={() => setDlg("settings")}><Settings2 className="h-4 w-4" /></IconBtn>
       <span data-testid="offline-status" data-state={ws.live?.state} title={ws.live?.state === "live" ? t("Host connected · live changes on") : t("Host not reachable — showing last loaded data")}
         className={`ml-1 h-2 w-2 rounded-full shadow-[0_0_8px] ${ws.live?.state === "live" ? "bg-emerald-500 shadow-emerald-500" : "bg-[hsl(var(--gold))] shadow-[hsl(var(--gold))]"}`} />
-      <span data-testid="live-status" className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">{ws.live?.state === "live" ? t("Live") : t("Offline")}</span>
+      <span data-testid="live-status" className="sr-only font-mono min-[1440px]:not-sr-only text-[10px] uppercase tracking-wider text-muted-foreground">{ws.live?.state === "live" ? t("Live") : t("Offline")}</span>
       <CategoriesDialog open={dlg === "categories"} onOpenChange={(o) => setDlg(o ? "categories" : null)} />
       <ImportDialog open={dlg === "import"} onOpenChange={(o) => setDlg(o ? "import" : null)} />
       <ExportDialog open={dlg === "export"} onOpenChange={(o) => setDlg(o ? "export" : null)} />
