@@ -94,3 +94,8 @@ body {
 .react-pdf__Page__textContent { user-select: text; }
 .scroll-thin::-webkit-scrollbar { width: 8px; height: 8px; }
 .scroll-thin::-webkit-scrollbar-thumb { background: hsl(var(--border)); border-radius: 4px; }
+
+/* Gate 5 house-style presets (F23). Accent from production branding overrides --primary inline. */
+html[data-preset="contrast"].dark { --background: 0 0% 0%; --card: 0 0% 6%; --foreground: 0 0% 100%; --muted-foreground: 0 0% 80%; --border: 0 0% 45%; --primary: 52 100% 55%; }
+html[data-preset="stage"].dark { --background: 0 12% 5%; --card: 0 14% 8%; --primary: 4 90% 60%; --border: 0 10% 18%; }
+html[data-preset="paper"]:not(.dark) { --background: 40 33% 96%; --card: 40 40% 99%; --primary: 24 80% 38%; --border: 35 20% 82%; }

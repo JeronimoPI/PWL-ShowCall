@@ -28,13 +28,17 @@ export function SettingsProvider({ children }) {
 
 export const useSettings = () => useContext(Ctx);
 
+// Per-production terminology (F23) overrides the dictionary: terms = {lang: {source key: label}}, set by the open production.
+let TERMS = {};
+export const setTerms = (t) => { TERMS = t || {}; };
+
 export function useT() {
-  const { lang } = useSettings();
+  const { lang, termsRev } = useSettings();
   return useCallback((k, vars) => {
-    let s = (DICTS[lang] && DICTS[lang][k]) || DICTS.en[k] || k;
+    let s = TERMS[lang]?.[k] || (DICTS[lang] && DICTS[lang][k]) || DICTS.en[k] || k;
     if (vars) Object.entries(vars).forEach(([a, b]) => { s = s.replace(`{${a}}`, b); });
     return s;
-  }, [lang]);
+  }, [lang, termsRev]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
 export function comboOf(e) {

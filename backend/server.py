@@ -29,7 +29,10 @@ import collab
 import versions
 import production
 import showlive
-from core import PLAN_COLLS, LIVE_COLLS, ensure_editable
+import ai
+import intercom
+import branding
+from core import PLAN_COLLS, LIVE_COLLS, ADV_COLLS, ensure_editable
 
 INDEXES = {
     "productions": [IndexModel([("id", ASCENDING)], unique=True), IndexModel([("updated_at", DESCENDING)])],
@@ -132,6 +135,7 @@ class MarkIn(BaseModel):
     locked: bool = False
     external_ref: str = ""
     display_mode: str = ""
+    translations: dict = {}
 
 
 class MarkPatch(BaseModel):
@@ -144,6 +148,7 @@ class MarkPatch(BaseModel):
     locked: Optional[bool] = None
     external_ref: Optional[str] = None
     display_mode: Optional[str] = None
+    translations: Optional[dict] = None
     expected_revision: Optional[int] = None
 
 
@@ -341,7 +346,7 @@ async def patch_production(pid: str, body: ProductionPatch):
 @api.delete("/productions/{pid}")
 async def delete_production(pid: str):
     await get_or_404("productions", pid)
-    for coll in ("categories", "scripts", "marks", "annotations", "imports", "restore_points", "audit") + PLAN_COLLS + LIVE_COLLS:
+    for coll in ("categories", "scripts", "marks", "annotations", "imports", "restore_points", "audit") + PLAN_COLLS + LIVE_COLLS + ADV_COLLS:
         await db[coll].delete_many({"production_id": pid})
     await db.productions.delete_one({"id": pid})
     return {"ok": True}
@@ -1042,7 +1047,7 @@ async def export(pid: str, fmt: str = "pdf", categories: str = "", script_id: st
                  fields: str = "", title: str = "", header: str = "", footer: str = "", version: str = "v1", bw: bool = False,
                  size: str = "A4", orientation: str = "portrait", include_script: bool = False, toc: bool = True, legend: bool = True,
                  width_mm: float = 0, height_mm: float = 0, attachments: bool = True, password: str = "",
-                 layers: str = "", page: int = 1, surface: str = "original"):
+                 layers: str = "", page: int = 1, surface: str = "original", lang: str = ""):
     await guard(pid, "export")
     prod = await module_on(pid, "export")
     readable = await readable_categories(pid)
@@ -1069,9 +1074,15 @@ async def export(pid: str, fmt: str = "pdf", categories: str = "", script_id: st
     if pages:
         pg = {int(p) for p in pages.split(",") if p.strip().isdigit()}
         marks = [m for m in marks if m.get("anchor", {}).get("page") in pg]
+    if lang:  # multilingual export: translated Mark titles (falls back to the original) and column headers
+        marks = [{**m, "title": branding.localized_title(m, lang)} for m in marks]
     fkeys = fields.split(",") if fields else ex.field_keys_for(cats)
     cols = ex.BASE_COLS + [k for k in fkeys if k]
     rows = ex.mark_rows(marks, cats, fkeys)
+    if lang and fmt in ("csv", "xlsx"):
+        hdr = ex.COL_LABELS.get(lang, {})
+        rows = [{hdr.get(c, c): r.get(c) for c in cols} for r in rows]
+        cols = [hdr.get(c, c) for c in cols]
     name = title or prod["name"]
     await audit(pid, "export", "production", pid, fmt)
     if fmt == "csv":
@@ -1182,6 +1193,19 @@ app.include_router(collab.router)
 app.include_router(versions.router)
 app.include_router(production.router)
 app.include_router(showlive.router)
+app.include_router(ai.router)
+app.include_router(intercom.router)
+app.include_router(branding.router)
+
+
+async def _ai_create_mark(pid, script_id, category_id, anchor, title):
+    return await create_mark(MarkIn(production_id=pid, script_id=script_id, category_id=category_id, anchor=anchor, title=title))
+
+
+async def _ai_create_task(pid, body):
+    return await production.create_task(pid, production.TaskIn(**body))
+
+ai.APPLY.update(create_mark=_ai_create_mark, patch_mark=lambda mid, upd: patch_mark(mid, MarkPatch(**upd)), create_task=_ai_create_task)
 
 if os.environ.get("UI_DIR"):
     # LAN host also serves the UI/PWA so tablets load it from the host itself (no internet). Same-origin API via meta tag.
@@ -1215,6 +1239,11 @@ async def startup():
     await seed_sample()
     await production.seed_plan()
     await showlive.recover()
+    for sp in await db.productions.find({"sample": True}, {"_id": 0, "id": 1}).to_list(10):  # gate-5 sample channels (idempotent)
+        if not await db.channels.find_one({"production_id": sp["id"]}, {"_id": 0, "id": 1}):
+            for nm, kind in (("Algemeen", "group"), ("Omroep", "announce")):
+                await db.channels.insert_one({"id": new_id(), "production_id": sp["id"], "name": nm, "kind": kind, "category_id": None, "members": [],
+                                              "ptt": True, "created_by": "local-owner", "created_at": now()})
     # Migration (gate 4): admin roles get the new 'call' right (showcalling).
     for r in await db.roles.find({"key": "admin"}, {"_id": 0}).to_list(10000):
         if "call" not in r.get("grants", {}).get("*", []):

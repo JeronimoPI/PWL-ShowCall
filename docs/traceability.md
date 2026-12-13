@@ -1,4 +1,4 @@
-# Traceability matrix — gates 1 "Core", 2 "Collaboration", 3 "Production", 4 "Live" (F01–F23, acceptance T01–T23)
+# Traceability matrix — gates 1 "Core", 2 "Collaboration", 3 "Production", 4 "Live", 5 "Advanced" (F01–F23, acceptance T01–T23)
 
 Legend: **implemented** · **partial** · **blocked** · **planned**. Tests: `backend/tests/*` (pytest), `desktop/test/*` (node:test), `desktop main.js --smoke` (real Electron), testing-agent reports `/app/test_reports/iteration_*.json`.
 
@@ -17,6 +17,13 @@ Legend: **implemented** · **partial** · **blocked** · **planned**. Tests: `ba
 | T22 (basis) | Install on both OS, migration/backup | **partial** | Linux packaged app smoke passed; Windows/macOS via CI workflow (not run here); schema_migrations + backups |
 | T23 (basis) | NL/EN/FR/DE, stable codes | **partial** | NL/EN complete, FR/DE keys prepared (fallback EN), ERR_0x10xx stable |
 | Offline cross-platform smoke | — | **implemented on Linux**, CI for win/mac | `docs/evidence/smoke.json`, `smoke-packaged-linux.json`, screenshots |
+
+## Gate-5 acceptance cases (2026-12-13)
+| Test | Requirement | Status | Evidence |
+|------|-------------|--------|----------|
+| T14 | AI off = no provider traffic; a suggestion changes nothing without acceptance; no path to GO | **implemented** (local Ollama-compatible provider; cloud providers not run against real keys) | `test_advanced.py::test_t14_ai_off_means_no_provider_traffic` (provider request counter unchanged), `test_t14_cloud_needs_consent_before_any_key_or_traffic`, `test_t14_suggestion_changes_nothing_until_accepted` (Mark count unchanged until accept, injected `action` dropped, invalid quote rejected, minimal prompt), `test_t14_cache_per_version_and_usage`, `test_t14_no_route_to_go_and_paused_during_show`, `test_t14_translate_and_multilingual_export`; UI iteration_8 |
+| T20 | Audio outage has no effect on showcalling; channel rights and push-to-talk tested | **implemented** (signalling and rights automated; real two-device audio not automated) | `test_t20_channel_rights_receipts_and_announcements`, `test_t20_push_to_talk_signalling_and_rights` (relay, talk state, listen-only, peer inbox private), `test_t20_audio_outage_has_no_effect_on_showcalling` (push-to-talk off → STANDBY/GO 200, chat works); UI iteration_8 |
+| T23 | Switch NL/EN/FR/DE; long labels fit; internal status codes stay stable; multilingual export | **implemented** (FR/DE are ChatGPT drafts that still need native review) | `test_t23_branding_terminology_logo`, `test_t23_status_codes_stable_in_every_language`, `test_t23_dictionaries_complete_and_safe` (check-i18n: no missing FR/DE strings, placeholders and ERR codes kept), `test_t14_translate_and_multilingual_export` (CSV headers + titles in FR); UI iteration_8 (DE/FR layout) |
 
 ## Gate-4 acceptance cases (2026-12-12)
 | Test | Requirement | Status | Evidence |
@@ -59,10 +66,11 @@ Legend: **implemented** · **partial** · **blocked** · **planned**. Tests: `ba
 | F15 | Browser/PWA client (/m), LAN/online, QR pairing, script/cue modes, edit per rights, device profile + status + battery, visual/audio/vibrate tests, cache + reconnect, browser limits shown | implemented; checklist mode (gate 3) and Live operator mode (gate 4) implemented |
 | F21 | Accountless standalone, local accounts (Argon2id), QR pairing with single-use expiring codes, guest devices, revocation, LAN TLS with local CA, LAN-only binding, audit incl. denials, export right, encrypted packages, OS keychain IPC | partial: at-rest DB encryption + key recovery, 2FA, screen lock, watermarks, GDPR retention → planned |
 | F22 | Modules + deps, unsigned build pipeline, migrations, backups | partial (signing/notarisation needs PWL certificates) |
-| F23 | NL/EN, FR/DE prepared, stable codes, PWL branding | partial |
 | F12 | Acts/scenes/numbers/parts tree, running order with reorder, category tracks, drag retime, relative/absolute time, start/end, timecode field, planned/measured/average, show comparison (runs), export | implemented; timecode chase/sync from external clocks → gate 4 |
 | F13 | Notes on text/Mark/scene/project, threads, mentions, private/shared, attachments (ids), assignment, deadlines, priority, custom statuses, approval, pre/post-show recurring checklists per session, dashboard/inbox, audit, archive, export | implemented; OS/push notifications → gate 5 (dashboard + inbox are the notification surface) |
 | F18 | Nested groups across categories, master/sub, parallel/sequential, delay, dependencies, variants, optional/disable, duplicate, templates (plan), graph, confirmations, cycle detection, communication-only overrides | implemented; bulk edit of group members across groups → planned |
 | F07 | Rehearsal/show/practice modes (edit = no session), passive reading, individual (operator) and central (caller) progress, STANDBY/GO/receipt/execution apart, multiple Marks, skip, explicit recall, follow position + optional autoscroll, showtimer, deviations, session log, report, show lock, GO = communication | implemented; keyboard GO shortcuts and a second-monitor caller view → planned |
 | F08 | Devices with IP/port, mappings per Mark/category, multiple actions, delay, feedback (mock/TCP/HTTP), logging, simulation, enable per device/mapping(Mark/category)/show (arm) + global block; mock, OSC, UDP, TCP, HTTP adapters | partial: OSC/UDP/TCP/HTTP validated on loopback only; MIDI/MSC, Art-Net/sACN, LTC/MTC, RS-232, WebSocket, Companion/Stream Deck and inbound triggers → after the hardware trial |
-| F14, F20 | — | planned (gates 5–6) |
+| F14 | Optional OpenAI/Claude/Gemini + local Ollama, own keys, instructions per category, selection or batch analysis, cache per version, cost overview; detect Marks, categorise, summarise, suggest tasks, signal conflicts, translate; human approval; never live actions; no external transfer without consent | implemented; semantic search, AI OCR, AI version matching → planned |
+| F20 | Group, discipline, private and announcement channels, Mark/scene/task links, read receipts, priority, notifications for urgent messages, do-not-disturb, history, channel rights; push-to-talk over the LAN with microphone choice and Space shortcut; separate service | implemented; online TURN, Stream Deck, file attachments (only links to notes/tasks) → planned |
+| F23 | NL/EN/FR/DE (FR/DE machine drafts), extensible JSON translation files, language per user, terminology per production, multilingual Mark titles and exports, logo + house-style presets, AI translation | implemented; side-by-side translated scripts → planned |

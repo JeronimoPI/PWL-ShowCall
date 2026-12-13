@@ -93,6 +93,13 @@ function MarkInspector({ m }) {
       </div>
       <div><Label className="text-xs">{t("Title")}</Label><TextCommit testid="inspector-title" value={m.title} onCommit={(v) => up({ title: v })} className="h-8" /></div>
       <div><Label className="text-xs">{t("Description")}</Label><TextCommit multiline testid="inspector-description" value={m.description} onCommit={(v) => up({ description: v })} className="min-h-[64px] text-sm" /></div>
+      <details className="rounded border px-2 py-1" data-testid="inspector-translations">
+        <summary className="cursor-pointer text-xs text-muted-foreground">{t("Title in other languages")}{Object.keys(m.translations || {}).length ? ` (${Object.keys(m.translations).join(", ")})` : ""}</summary>
+        <div className="space-y-1 py-1">{["nl", "en", "fr", "de"].map((l) => (
+          <div key={l} className="flex items-center gap-2"><span className="w-6 font-mono text-[10px] uppercase text-muted-foreground">{l}</span>
+            <TextCommit testid={`inspector-tr-${l}`} value={m.translations?.[l]?.title || ""} className="h-7 text-xs"
+              onCommit={(v) => up({ translations: { ...(m.translations || {}), [l]: { title: v } } })} /></div>))}</div>
+      </details>
       <div className="grid grid-cols-2 gap-2">
         <div><Label className="text-xs">{t("External cue ref")}</Label><TextCommit testid="inspector-external-ref" value={m.external_ref} onCommit={(v) => up({ external_ref: v })} className="h-8 font-mono" /></div>
         <div><Label className="text-xs">{t("Display")}</Label>

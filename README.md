@@ -37,7 +37,7 @@ python -m pytest tests/test_lan_tls.py -q          # LAN TLS host on this machin
 # 3. host binary
 pip install pyinstaller
 pyinstaller --clean --noconfirm --onefile --name ssm-host --collect-submodules uvicorn --collect-submodules argon2 --hidden-import store_sqlite \
-  --hidden-import collab --hidden-import versions --hidden-import authz --hidden-import lan_tls --hidden-import production --hidden-import showlive --hidden-import adapters --collect-submodules httpx \
+  --hidden-import collab --hidden-import versions --hidden-import authz --hidden-import lan_tls --hidden-import production --hidden-import showlive --hidden-import adapters --hidden-import ai --hidden-import intercom --hidden-import branding --collect-submodules httpx \
   --distpath ../desktop/host server.py
 # 4. desktop UI bundle (strict CSP, no external scripts)
 cd ../frontend && PUBLIC_URL=. REACT_APP_BACKEND_URL=http://127.0.0.1:8765 INLINE_RUNTIME_CHUNK=false GENERATE_SOURCEMAP=false yarn build

@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Undo2, Redo2, ZoomIn, ZoomOut, Maximize, ExternalLink, Upload, Download, Tags, SlidersHorizontal, Settings2, PanelLeft, PanelRight, PanelBottom, ChevronLeft, AArrowUp, AArrowDown, ArrowLeftRight, Users, GitBranch, Lock, CalendarClock, Radio } from "lucide-react";
+import { Undo2, Redo2, ZoomIn, ZoomOut, Maximize, ExternalLink, Upload, Download, Tags, SlidersHorizontal, Settings2, PanelLeft, PanelRight, PanelBottom, ChevronLeft, AArrowUp, AArrowDown, ArrowLeftRight, Users, GitBranch, Lock, CalendarClock, Radio, MessagesSquare, Sparkles, Palette } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Logo } from "@/components/Brand";
+import { useBranding } from "@/hooks/useBranding";
 import { useWs } from "@/pages/Workspace";
 import { useSettings } from "@/lib/settings";
 import { CategoriesDialog } from "./CategoriesDialog";
@@ -27,12 +28,14 @@ export function TopBar() {
   const ws = useWs();
   const { t, production, history, shown, setPanels } = ws;
   const s = useSettings();
+  const { branding } = useBranding(ws.pid);
   const [dlg, setDlg] = useState(null);
   const reviewCount = ws.marks.filter((m) => m.script_id === ws.sid && m.anchor_review).length;
   const popOut = () => ws.sid && window.open(`${window.location.protocol === "file:" ? window.location.href.split("#")[0] + "#" : ""}/p/${ws.pid}/s/${ws.sid}?solo=1`, `ssm-${ws.sid}-${Date.now()}`, "width=1100,height=900");
   return (
     <header className="flex h-12 shrink-0 items-center gap-2 border-b bg-card/60 px-3 backdrop-blur" data-testid="top-bar">
       <Link to="/" data-testid="back-to-library" className="flex items-center gap-1 text-muted-foreground hover:text-foreground"><ChevronLeft className="h-4 w-4" /><Logo compact /></Link>
+      {branding?.logoUrl && <img src={branding.logoUrl} alt="" data-testid="production-logo" className="h-7 max-w-[120px] object-contain" />}
       <div className="mx-2 h-6 w-px bg-border" />
       <button data-testid="production-settings-btn" onClick={() => setDlg("production")} className="max-w-[220px] truncate text-sm font-semibold hover:text-primary">{production?.name || "…"}</button>
       {production?.sample && <span className="eyebrow !text-[hsl(var(--gold))]">{t("Sample")}</span>}
@@ -72,6 +75,9 @@ export function TopBar() {
         {reviewCount > 0 && <span data-testid="review-badge" className="ml-1.5 rounded bg-[hsl(var(--gold))] px-1 font-mono text-[10px] text-black">{reviewCount}</span>}
       </Button>
       <Button asChild variant="ghost" size="sm" className="h-8 text-xs" data-testid="plan-btn"><Link to={`/p/${ws.pid}/plan`}><CalendarClock className="mr-1.5 h-4 w-4" />{t("Planning")}</Link></Button>
+      <Button asChild variant="ghost" size="sm" className="h-8 text-xs" data-testid="intercom-btn"><Link to={`/p/${ws.pid}/intercom`}><MessagesSquare className="mr-1.5 h-4 w-4" />{t("Intercom")}</Link></Button>
+      <Button asChild variant="ghost" size="sm" className="h-8 text-xs" data-testid="ai-btn"><Link to={`/p/${ws.pid}/ai`}><Sparkles className="mr-1.5 h-4 w-4" />{t("AI")}</Link></Button>
+      <Button asChild variant="ghost" size="sm" className="h-8 text-xs" data-testid="brand-btn"><Link to={`/p/${ws.pid}/brand`}><Palette className="mr-1.5 h-4 w-4" />{t("Language & branding")}</Link></Button>
       <Button asChild variant="ghost" size="sm" className="h-8 text-xs" data-testid="live-btn"><Link to={`/p/${ws.pid}/live`}><Radio className="mr-1.5 h-4 w-4" />{t("Live")}</Link></Button>
       <Button variant="ghost" size="sm" className="h-8 text-xs" data-testid="collab-btn" onClick={() => setDlg("collab")}><Users className="mr-1.5 h-4 w-4" />{t("Team")}</Button>
       <IconBtn tip={t("Production settings")} testid="production-dialog-btn" onClick={() => setDlg("production")}><SlidersHorizontal className="h-4 w-4" /></IconBtn>

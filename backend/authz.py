@@ -30,6 +30,9 @@ DEVICE_ROUTES = {
     "list_variants", "create_variant", "put_variant", "graph", "plan_export", "list_plan_templates",
     # gate 4 (operators on tablets; device/mapping configuration stays on the desktop owner)
     "list_sessions", "get_session_view", "session_events", "session_action", "session_report", "list_protocols",
+    # gate 5 (chat + push-to-talk + language; AI configuration and runs stay on the desktop)
+    "list_channels", "create_channel", "list_messages", "post_message", "mark_read", "get_prefs", "put_prefs", "ptt_signal", "ptt_poll",
+    "get_branding", "get_logo", "my_prefs", "put_my_prefs",
 }
 
 

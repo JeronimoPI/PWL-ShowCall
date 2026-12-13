@@ -1,6 +1,6 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { FileText, ListOrdered, ListChecks, Smartphone, ChevronLeft, Radio } from "lucide-react";
+import { FileText, ListOrdered, ListChecks, Smartphone, ChevronLeft, Radio, MessagesSquare } from "lucide-react";
 import { useT } from "@/lib/settings";
 import { useMobileSync } from "@/hooks/useMobileSync";
 import { canDo } from "@/lib/sync";
@@ -12,8 +12,10 @@ import { ConflictSheet } from "./ConflictSheet";
 import { DevicePanel } from "./DevicePanel";
 import { MobileChecklist } from "./MobileChecklist";
 import { MobileLive } from "./MobileLive";
+import { Chat } from "@/components/intercom/Chat";
+import { mhttp } from "@/lib/sync";
 
-const MODES = [["script", FileText, "Script"], ["cues", ListOrdered, "Cues"], ["live", Radio, "Live"], ["checklist", ListChecks, "Checklist"], ["device", Smartphone, "Device"]];
+const MODES = [["script", FileText, "Script"], ["cues", ListOrdered, "Cues"], ["live", Radio, "Live"], ["chat", MessagesSquare, "Chat"], ["checklist", ListChecks, "Checklist"], ["device", Smartphone, "Device"]];
 
 export default function MobileProduction() {
   const { pid } = useParams();
@@ -46,10 +48,12 @@ export default function MobileProduction() {
         {snap && mode === "script" && <MobileScript snap={snap} catMap={catMap} onOpen={setOpen} />}
         {snap && mode === "cues" && <MobileCues snap={snap} catMap={catMap} onOpen={setOpen} t={t} />}
         {snap && mode === "checklist" && <MobileChecklist pid={pid} t={t} online={sync.conn === "live"} />}
+        {mode === "chat" && (sync.conn === "live" ? <MobileChat pid={pid} t={t} />
+          : <p className="p-6 text-sm text-[hsl(var(--gold))]" data-testid="mobile-chat-offline">{t("Offline: chat needs the host.")}</p>)}
         {snap && mode === "live" && <MobileLive pid={pid} catMap={catMap} t={t} online={sync.conn === "live"} />}
         {mode === "device" && <DevicePanel sync={sync} t={t} />}
       </main>
-      <nav className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl" data-testid="mobile-mode-nav">
+      <nav className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-6 border-t bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl" data-testid="mobile-mode-nav">
         {MODES.map(([k, Icon, label]) => (
           <button key={k} data-testid={`mobile-mode-${k}`} onClick={() => pick(k)} className={`flex flex-col items-center gap-1 py-3 text-[11px] transition-colors ${mode === k ? "text-primary" : "text-muted-foreground"}`}>
             <Icon className="h-5 w-5" />{t(label)}
@@ -60,4 +64,10 @@ export default function MobileProduction() {
         onSave={async (p) => { await sync.edit(mark, p); setOpen(null); }} t={t} />}
     </div>
   );
+}
+
+function MobileChat({ pid, t }) {
+  const [tick, setTick] = useState(0);
+  useEffect(() => { const i = setInterval(() => setTick((x) => x + 1), 3000); return () => clearInterval(i); }, []);
+  return <div className="flex h-[calc(100vh-120px)] flex-col"><Chat client={mhttp} pid={pid} cats={[]} marks={[]} t={t} err={() => {}} tick={tick} compact /></div>;
 }

@@ -33,13 +33,13 @@ export function ExportDialog({ open, onOpenChange }) {
   const s = useSettings();
   const [sel, setSel] = useState(["pdf-discipline"]);
   const [cats, setCats] = useState([]);
-  const [o, setO] = useState({ script_id: NONE, pages: "", title: "", header: "", footer: "", version: "v1", bw: false, toc: true, legend: true, size: "A4", orientation: "portrait", width_mm: 210, height_mm: 297, password: "" });
+  const [o, setO] = useState({ script_id: NONE, pages: "", title: "", header: "", footer: "", version: "v1", bw: false, toc: true, legend: true, size: "A4", orientation: "portrait", width_mm: 210, height_mm: 297, password: "", lang: NONE });
   const [previewUrl, setPreviewUrl] = useState(null);
   useEffect(() => { if (open) setCats(ws.cats.filter((c) => c.visible !== false).map((c) => c.id)); }, [open, ws.cats]);
   useEffect(() => () => previewUrl && URL.revokeObjectURL(previewUrl), [previewUrl]);
   const params = (key) => {
     const f = FORMATS.find((x) => x[0] === key)[2];
-    const p = { ...o, ...f, script_id: o.script_id === NONE ? "" : o.script_id, title: o.title || ws.production?.name };
+    const p = { ...o, ...f, script_id: o.script_id === NONE ? "" : o.script_id, title: o.title || ws.production?.name, lang: o.lang === NONE ? "" : o.lang };
     if (key !== "pdf-full") p.categories = cats.join(",");
     if (!["package"].includes(f.fmt)) delete p.password;
     return p;
@@ -87,6 +87,9 @@ export function ExportDialog({ open, onOpenChange }) {
                 <Select value={o.script_id} onValueChange={(v) => setO({ ...o, script_id: v })}><SelectTrigger className="h-8" data-testid="export-script"><SelectValue /></SelectTrigger>
                   <SelectContent><SelectItem value={NONE}>{t("All scripts")}</SelectItem>{ws.scripts.map((x) => <SelectItem key={x.id} value={x.id}>{x.name}</SelectItem>)}</SelectContent></Select></div>
               {F("pages", t("Pages (e.g. 1,2,5)"))}
+              <div><Label className="text-xs">{t("Mark titles in")}</Label>
+                <Select value={o.lang} onValueChange={(v) => setO({ ...o, lang: v })}><SelectTrigger className="h-8" data-testid="export-lang"><SelectValue /></SelectTrigger>
+                  <SelectContent><SelectItem value={NONE}>{t("Original")}</SelectItem>{[["nl", "Nederlands"], ["en", "English"], ["fr", "Français"], ["de", "Deutsch"]].map(([c, l]) => <SelectItem key={c} value={c}>{l}</SelectItem>)}</SelectContent></Select></div>
             </div>
           </div>
           <div className="space-y-4">

@@ -8,6 +8,9 @@ import Workspace from "@/pages/Workspace";
 import Mobile from "@/pages/Mobile";
 import Plan from "@/pages/Plan";
 import Live from "@/pages/Live";
+import AiPage from "@/pages/AiPage";
+import Intercom from "@/pages/Intercom";
+import BrandPage from "@/pages/BrandPage";
 
 function Shell() {
   const { theme } = useSettings();
@@ -22,6 +25,9 @@ function Shell() {
           <Route path="/m/*" element={<Mobile />} />
           <Route path="/p/:pid/plan" element={<Plan />} />
           <Route path="/p/:pid/live" element={<Live />} />
+          <Route path="/p/:pid/ai" element={<AiPage />} />
+          <Route path="/p/:pid/intercom" element={<Intercom />} />
+          <Route path="/p/:pid/brand" element={<BrandPage />} />
         </Routes>
       </Router>
       <Toaster theme={theme} position="bottom-right" richColors closeButton />

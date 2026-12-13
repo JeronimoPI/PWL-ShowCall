@@ -23,6 +23,12 @@ from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
 from core import fail, FILES_DIR, SCHEMA_VERSION, MAX_PACKAGE_BYTES
 
 BASE_COLS = ["number", "category", "title", "description", "page", "quote", "external_ref", "locked"]
+COL_LABELS = {
+    "nl": {"number": "nummer", "category": "categorie", "title": "titel", "description": "omschrijving", "page": "pagina", "quote": "citaat", "external_ref": "externe ref", "locked": "vergrendeld"},
+    "en": {},
+    "fr": {"number": "numéro", "category": "catégorie", "title": "titre", "description": "description", "page": "page", "quote": "citation", "external_ref": "réf. externe", "locked": "verrouillé"},
+    "de": {"number": "Nummer", "category": "Kategorie", "title": "Titel", "description": "Beschreibung", "page": "Seite", "quote": "Zitat", "external_ref": "externe Ref.", "locked": "gesperrt"},
+}
 
 
 def mark_rows(marks, cats, field_keys):

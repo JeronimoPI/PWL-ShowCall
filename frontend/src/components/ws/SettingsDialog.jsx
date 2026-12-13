@@ -89,7 +89,7 @@ export function SettingsDialog({ open, onOpenChange, ws }) {
           <TabsContent value="general" className="grid grid-cols-2 gap-4">
             <div><Label>{t("Language")}</Label>
               <Select value={s.lang} onValueChange={(v) => s.set({ lang: v })}><SelectTrigger data-testid="settings-language"><SelectValue /></SelectTrigger>
-                <SelectContent>{LANGS.map(([code, label, ready]) => <SelectItem key={code} value={code}>{label}{!ready ? ` — ${t("prepared")}` : ""}</SelectItem>)}</SelectContent></Select></div>
+                <SelectContent>{LANGS.map(([code, label, ready]) => <SelectItem key={code} value={code}>{label}{ready === "draft" ? ` — ${t("machine translation, review pending")}` : !ready ? ` — ${t("prepared")}` : ""}</SelectItem>)}</SelectContent></Select></div>
             <div><Label>{t("Theme")}</Label>
               <Select value={s.theme} onValueChange={(v) => s.set({ theme: v })}><SelectTrigger data-testid="settings-theme"><SelectValue /></SelectTrigger>
                 <SelectContent><SelectItem value="dark">{t("Dark (show)")}</SelectItem><SelectItem value="light">{t("Light (rehearsal room)")}</SelectItem></SelectContent></Select></div>

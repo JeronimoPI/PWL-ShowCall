@@ -52,6 +52,14 @@ ERRORS = {
     "ERR_0x1033": (422, "Individual confirmation required"),
     "ERR_0x1034": (409, "Section has sub-sections"),
     "ERR_0x1035": (409, "A checklist run already exists for this session"),
+    "ERR_0x1050": (409, "AI is off for this production — no provider traffic"),
+    "ERR_0x1051": (409, "No consent for sending data to an external AI provider"),
+    "ERR_0x1052": (423, "AI is paused while a show session runs"),
+    "ERR_0x1053": (424, "AI provider rejected the key or no key is set"),
+    "ERR_0x1054": (429, "AI rate limit, quota or budget reached"),
+    "ERR_0x1055": (424, "AI provider error or invalid AI configuration"),
+    "ERR_0x1056": (409, "Suggestion already decided"),
+    "ERR_0x1057": (409, "Push-to-talk unavailable"),
     "ERR_0x1040": (423, "Edits are locked while a show session is running"),
     "ERR_0x1041": (409, "Invalid show state transition"),
     "ERR_0x1042": (422, "Explicit confirmation required"),
@@ -242,6 +250,8 @@ async def snapshot(pid) -> dict:
 PLAN_COLLS = ("sections", "timings", "runs", "tasks", "checklists", "checklist_runs", "groups", "dependencies", "variants", "output_devices", "output_maps")
 # Gate 4 session history: stays on the host (reports are the export), removed with the production.
 LIVE_COLLS = ("sessions", "session_marks", "show_events", "dispatches", "live_ops")
+# Gate 5: AI (keys never leave the host), chat history; removed with the production, never packaged.
+ADV_COLLS = ("ai_settings", "ai_keys", "ai_runs", "ai_suggestions", "ai_usage", "ai_cache", "channels", "messages", "chat_prefs")
 
 
 async def ensure_editable(pid):

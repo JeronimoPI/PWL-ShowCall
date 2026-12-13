@@ -49,7 +49,7 @@ jobs:
           python -m pytest tests/test_core.py tests/test_store_sqlite.py tests/test_cross_host.py tests/test_live.py::test_crash_during_delayed_send_becomes_unknown_not_replayed -n 0 -q
       - name: Build host binary
         working-directory: backend
-        run: pyinstaller --clean --noconfirm --onefile --name ssm-host --collect-submodules uvicorn --collect-submodules argon2 --hidden-import store_sqlite --hidden-import collab --hidden-import versions --hidden-import authz --hidden-import lan_tls --hidden-import production --hidden-import showlive --hidden-import adapters --collect-submodules httpx --distpath ../desktop/host server.py
+        run: pyinstaller --clean --noconfirm --onefile --name ssm-host --collect-submodules uvicorn --collect-submodules argon2 --hidden-import store_sqlite --hidden-import collab --hidden-import versions --hidden-import authz --hidden-import lan_tls --hidden-import production --hidden-import showlive --hidden-import adapters --hidden-import ai --hidden-import intercom --hidden-import branding --collect-submodules httpx --distpath ../desktop/host server.py
       - name: Build UI
         working-directory: frontend
         env:
