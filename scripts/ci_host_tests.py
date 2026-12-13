@@ -11,7 +11,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 BACKEND = ROOT / "backend"
-UNIT = ["tests/test_core.py", "tests/test_store_sqlite.py", "tests/test_cross_host.py", "tests/test_reliability.py"]
+UNIT = ["tests/test_core.py", "tests/test_store_sqlite.py", "tests/test_cross_host.py", "tests/test_reliability.py", "tests/test_standalone_build.py"]
 API = ["tests/test_acceptance.py", "tests/test_collab.py", "tests/test_production.py", "tests/test_live.py", "tests/test_advanced.py", "tests/test_ssm_api.py"]
 
 s = socket.socket()

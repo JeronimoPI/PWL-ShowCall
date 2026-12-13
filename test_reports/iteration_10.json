@@ -1,0 +1,32 @@
+{
+  "summary": "Standalone build fix verification (backend/build only, frontend UI skipped). PASSED: clean py3.11 venv install from public PyPI + pip check; no Emergent package/URL in requirements-host/dev/requirements.txt (only a comment mention); no emergentintegrations import in backend/scripts; pip download --only-binary for win_amd64, macosx_15_0_x86_64, macosx_15_0_arm64 all rc=0 (cryptography 48.0.1 universal2); offline env -i ci_host_tests.py rc=0, 110 passed; frozen /app/desktop/host/ssm-host offline on SQLite answers GET /api/productions 200; frontend copied without node_modules: yarn install --frozen-lockfile --ignore-optional + yarn build rc=0, no @emergentbase in node_modules or build/static/js; actionlint rc=0; preview /api/productions 200 and frontend 200. DEFECTS found in workflow/repo: (1) frontend/yarn.lock and desktop/yarn.lock are NOT tracked in git (git status '??', never committed) - workflow now uses setup-node cache: yarn with cache-dependency-path on those files, which makes setup-node@v4 fail ('Some specified paths were not resolved, unable to cache dependencies') and --frozen-lockfile cannot pin anything; (2) desktop 'yarn test' = 'node --test test/*.test.js' with node-version 20 on Windows: yarn runs via cmd.exe which does not expand globs, and Node 20's --test has no glob support (added in Node 21) -> Windows job will likely fail at 'Desktop unit tests'. Real GitHub runners were not executed.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": ".github/workflows/desktop-build.yml (setup-node cache) / git", "issue": "frontend/yarn.lock, desktop/yarn.lock (and root yarn.lock) are untracked in git. On a GitHub checkout they don't exist: setup-node@v4 with cache: yarn + cache-dependency-path errors out on all 3 runners; also --frozen-lockfile gives non-reproducible installs. Verified with `git ls-files` (351 tracked files, no yarn.lock) and new test test_lockfiles_referenced_by_workflow_are_tracked_in_git.", "priority": "CRITICAL"}
+    ],
+    "minor": [
+      {"endpoint": "desktop/package.json 'test' on windows-latest", "issue": "`node --test test/*.test.js` relies on shell glob expansion; on Windows (cmd.exe via yarn) + Node 20 (no --test glob support before v21) the literal pattern is not found. Use `node --test test/` or explicit file path, or node-version 22.", "priority": "HIGH"},
+      {"endpoint": "frontend yarn install", "issue": "Warning 'Workspaces can only be enabled in private projects' printed repeatedly (non-fatal)."}
+    ]
+  },
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": ["/app/backend/tests/test_standalone_build.py", "/app/test_reports/pytest/standalone_build.xml"],
+  "action_items": [
+    "Commit frontend/yarn.lock and desktop/yarn.lock to git (ensure they are pushed to GitHub), or drop cache: yarn/cache-dependency-path and --frozen-lockfile if lockfiles can't be committed.",
+    "Make desktop tests Windows-safe: change desktop/package.json test script to `node --test test/` (or `node --test test/desktop.test.js`), or bump setup-node node-version to 22.",
+    "Optionally re-run /app/backend/tests/test_standalone_build.py after fixing (expects 4/4)."
+  ],
+  "critical_code_review_comments": [
+    "ci_host_tests.py: if pytest subprocess raises before assignment, `rc` is undefined in sys.exit(rc) (NameError masks root cause) - initialize rc=1.",
+    "ci_host_tests.py: host.terminate() without wait(); on Windows the SQLite DATA_DIR may stay locked - add host.wait(timeout=10).",
+    "Workflow: 'Build host binary' and 'Desktop unit tests' steps have no shell: bash; on Windows they run in pwsh (works for these lines, && is fine in pwsh 7) - consider shell: bash for consistency.",
+    "PyInstaller --add-data release_keys.json:. relies on PyInstaller>=6 accepting ':' on Windows (pinned 6.22.3, OK)."
+  ],
+  "updated_files": ["/app/backend/tests/test_standalone_build.py"],
+  "success_rate": {"backend": "All requested checks passed (110/110 host tests, 3/3 platform wheel downloads, binary smoke, frontend standalone build, actionlint); 1 critical + 1 high workflow defect found by review", "frontend": "skipped (preview frontend loads, HTTP 200)"},
+  "seed_data_creation": "None. ci_host_tests used temp SQLite DATA_DIRs; frozen binary used a mktemp DATA_DIR; preview DB untouched.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Clean venv at /tmp/t1v (py3.11, requirements-dev). Run: env -i PATH=/usr/bin:/bin HOME=/tmp /tmp/t1v/bin/python /app/scripts/ci_host_tests.py. Static invariants: cd /app/backend && /tmp/t1v/bin/python -m pytest tests/test_standalone_build.py -n 0. Lockfile tracking and Windows node --test glob were the open issues.",
+  "rca of the issue": "Original failure: emergentintegrations==0.2.2 (Emergent private index) in requirements.txt installed on public runners. Fixed via requirements-host/dev.txt from public PyPI. New risk introduced: yarn cache keyed on lockfiles that were never committed to git."
+}

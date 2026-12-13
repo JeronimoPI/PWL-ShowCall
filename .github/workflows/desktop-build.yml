@@ -30,10 +30,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-          cache: yarn
-          cache-dependency-path: |
-            frontend/yarn.lock
-            desktop/yarn.lock
       - uses: actions/setup-python@v5
         with:
           # One explicit, supported CPython line on all three runners; every pinned host wheel exists for cp311 on
